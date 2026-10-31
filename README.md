@@ -1,5 +1,7 @@
 # Tuki Tuki
 
+Ramas y puntos de partida: [versiones conservadas y experimento de voz](docs/09_versiones_y_ramas.md).
+
 Comunicador pictográfico Flutter para Android, con perfiles locales, frases y tableros personalizables. El rediseño conserva el vocabulario y el orden conocido de cada perfil y ofrece plantillas editables.
 
 ## Uso
