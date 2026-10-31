@@ -1,102 +1,222 @@
-import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import '../database/models/perfil_nino.dart';
-import '../utils/logger.dart';
 
-/// Servicio Singleton Global para manejar la reproducción de audio y TTS.
-class AudioService {
-  static final AudioService _instance = AudioService._internal();
-  
-  factory AudioService() {
-    return _instance;
-  }
-  
-  final AudioPlayer _audioPlayer = AudioPlayer();
-  final FlutterTts _flutterTts = FlutterTts();
-  bool _isSentencePlaying = false;
-  
-  PerfilNino? _perfil;
+enum PlaybackStatus { idle, playing, error }
 
-  AudioService._internal() {
-    _audioPlayer.setPlayerMode(PlayerMode.mediaPlayer);
-    _initTts();
+abstract class SpeechBackend {
+  Future<void> get ready;
+  Future<void> stop();
+  Future<void> configure({
+    required double pitch,
+    String? name,
+    String? locale,
+    double volume = 1,
+    double rate = .5,
+  });
+  Future<void> speak(String text, String audioPath);
+  Future<List<Map<String, String>>> voices();
+}
+
+class _NativeSpeechBackend implements SpeechBackend {
+  final _tts = FlutterTts();
+  final _player = AudioPlayer();
+  late final Future<void> _ready = _initialize();
+  Future<void> _initialize() async {
+    await _tts.setSpeechRate(0.5);
+    await _tts.setVolume(1);
+    await _tts.awaitSpeakCompletion(true);
   }
-  
-  Future<void> _initTts() async {
-    await _flutterTts.setLanguage("es-ES");
-    await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setVolume(1.0);
-    await _flutterTts.setPitch(1.0);
+
+  @override
+  Future<void> get ready => _ready;
+  @override
+  Future<void> stop() async {
+    await Future.wait([_tts.stop(), _player.stop()]);
   }
-  
-  /// Configura el motor de voz (Masculina/Femenina)
-  void setConfig(PerfilNino perfil) {
-    _perfil = perfil;
-    if (perfil.vozFemenina) {
-      _flutterTts.setPitch(1.2); // Más agudo (Niña/Mujer)
+
+  @override
+  Future<void> configure({
+    required double pitch,
+    String? name,
+    String? locale,
+    double volume = 1,
+    double rate = .5,
+  }) async {
+    final language = await _tts.setLanguage(locale ?? 'es-ES');
+    if (language != 1) throw StateError('Idioma de voz no disponible');
+    await _tts.setPitch(pitch);
+    await _tts.setVolume(volume);
+    await _tts.setSpeechRate(rate);
+    if (name != null && locale != null) {
+      final voice = await _tts.setVoice({'name': name, 'locale': locale});
+      if (voice != 1) throw StateError('Voz seleccionada no disponible');
+    }
+  }
+
+  @override
+  Future<void> speak(String text, String audioPath) async {
+    if (text.isNotEmpty) {
+      final result = await _tts.speak(text);
+      if (result != 1) throw StateError('Motor de voz no disponible');
+    } else if (audioPath.isNotEmpty && await File(audioPath).exists()) {
+      final completed = _player.onPlayerComplete.first;
+      await _player.play(DeviceFileSource(audioPath));
+      await completed;
     } else {
-      _flutterTts.setPitch(0.7); // Más grave (Niño/Hombre)
+      throw StateError('No hay voz ni archivo disponible');
     }
   }
 
-  Future<void> playAudioFisico(String path, {String? textoTTS}) async {
-    detenerOracion(); 
-    // Pequeña pausa para asegurar que el motor de audio/TTS se detenga antes de iniciar uno nuevo
-    // Esto evita el bug de "a veces no suena al presionar rápido"
-    await Future.delayed(const Duration(milliseconds: 50));
-    
-    // SIEMPRE usamos TTS si hay texto disponible.
-    // Esto asegura que la voz SIEMPRE coincida con la configuración del perfil (Niño/Niña)
-    // y evita mezclar voces pregrabadas de ARASAAC (que suelen ser de adulto) con las del TTS.
-    if (textoTTS != null && textoTTS.isNotEmpty) {
-      await _flutterTts.speak(textoTTS);
-      return;
-    }
+  @override
+  Future<List<Map<String, String>>> voices() async {
+    await ready;
+    final result = await _tts.getVoices;
+    if (result is! List) return [];
+    return result
+        .whereType<Map>()
+        .where((v) => v['locale'].toString().toLowerCase().startsWith('es'))
+        .map(
+          (v) => {
+            'name': v['name'].toString(),
+            'locale': v['locale'].toString(),
+          },
+        )
+        .toList();
+  }
+}
 
-    // Fallback: Si por alguna razón no hay texto, intentamos usar el audio físico
-    if (path.isNotEmpty) {
+/// Serializa inicio/detención e invalida solicitudes de un contexto anterior.
+class AudioService extends ChangeNotifier {
+  static final _instance = AudioService._(_NativeSpeechBackend());
+  factory AudioService() => _instance;
+  AudioService._(this._backend) : _configured = false;
+  @visibleForTesting
+  AudioService.testing(SpeechBackend backend)
+    : _backend = backend,
+      _configured = true;
+
+  final SpeechBackend _backend;
+  Future<void> _commands = Future.value();
+  int _generation = 0;
+  bool _disposed = false;
+  bool _configured;
+  PlaybackStatus _status = PlaybackStatus.idle;
+  PlaybackStatus get status => _status;
+  String? error;
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final result = _commands.then((_) => action());
+    _commands = result.catchError((Object _) {});
+    return result;
+  }
+
+  void _update(PlaybackStatus value, [String? message]) {
+    if (_disposed) return;
+    _status = value;
+    error = message;
+    notifyListeners();
+  }
+
+  Future<void> setConfig(
+    PerfilNino perfil, {
+    String? voiceName,
+    String? voiceLocale,
+    bool preserveLegacyPitch = true,
+    double volume = 1,
+    double rate = .5,
+  }) async {
+    ++_generation;
+    _configured = false;
+    await _enqueue(() async {
       try {
-        if (await File(path).exists()) {
-          await _audioPlayer.play(DeviceFileSource(path));
-        }
-      } catch (e) {
-        AppLogger.error('Error al reproducir audio desde $path', e);
+        await _backend.ready;
+        await _backend.stop();
+        await _backend.configure(
+          pitch: voiceName == null && preserveLegacyPitch
+              ? (perfil.vozFemenina ? 1.2 : 0.7)
+              : 1,
+          name: voiceName,
+          locale: voiceLocale,
+          volume: volume,
+          rate: rate,
+        );
+        _configured = true;
+        _update(PlaybackStatus.idle);
+      } catch (_) {
+        _configured = false;
+        _update(
+          PlaybackStatus.error,
+          'La voz no está disponible. El mensaje sigue visible.',
+        );
       }
-    }
+    });
   }
 
-  /// Reproduce una lista de textos de forma secuencial usando TTS
+  Future<List<Map<String, String>>> availableVoices() => _backend.voices();
+  Future<void> playAudioFisico(String path, {String? textoTTS}) =>
+      _speak(textoTTS ?? '', path);
   Future<void> reproducirOracion(List<String> palabras) async {
-    if (_isSentencePlaying) {
-      detenerOracion();
-      await Future.delayed(const Duration(milliseconds: 100)); 
-    }
-    
-    if (palabras.isEmpty) return;
-    
-    _isSentencePlaying = true;
-    
-    // Con TTS podemos hacer que lea la oración completa de forma natural!
-    final oracionCompleta = palabras.join(" ");
-    
-    await _flutterTts.awaitSpeakCompletion(true);
-    await _flutterTts.speak(oracionCompleta);
-    
-    _isSentencePlaying = false;
+    if (palabras.isNotEmpty) await _speak(palabras.join(' '), '');
   }
 
-  /// Detiene cualquier reproducción en curso
-  void detenerOracion() {
-    _isSentencePlaying = false;
-    _audioPlayer.stop();
-    _flutterTts.stop();
+  Future<void> _speak(String text, String path) async {
+    final token = ++_generation;
+    await _enqueue(() async {
+      try {
+        await _backend.ready;
+        if (!_configured) throw StateError('Configura una voz disponible');
+        if (token != _generation) return;
+        await _backend.stop();
+        if (token != _generation) return;
+        _update(PlaybackStatus.playing);
+        // La cola queda disponible para interrumpir durante la locución.
+        unawaited(
+          _backend
+              .speak(text, path)
+              .then((_) {
+                if (token == _generation) _update(PlaybackStatus.idle);
+              })
+              .catchError((Object _) {
+                if (token == _generation) {
+                  _update(
+                    PlaybackStatus.error,
+                    'No se pudo reproducir. El mensaje sigue visible.',
+                  );
+                }
+              }),
+        );
+      } catch (_) {
+        if (token == _generation) {
+          _update(
+            PlaybackStatus.error,
+            'La voz no está disponible. El mensaje sigue visible.',
+          );
+        }
+      }
+    });
   }
 
+  Future<void> detenerOracion() async {
+    ++_generation;
+    await _enqueue(() async {
+      try {
+        await _backend.ready;
+        await _backend.stop();
+        _update(PlaybackStatus.idle);
+      } catch (_) {
+        _update(PlaybackStatus.error, 'No se pudo acceder al motor de voz.');
+      }
+    });
+  }
+
+  @override
   void dispose() {
-    _audioPlayer.dispose();
-    _flutterTts.stop();
+    _disposed = true;
+    ++_generation;
+    super.dispose();
   }
 }

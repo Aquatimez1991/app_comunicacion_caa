@@ -1,0 +1,10 @@
+{
+  "querer": {"id": 5441, "keywords": ["querer", "desear", "pedir", "yo quiero"], "reason": "Petición, frente al sentido afectivo de querer."},
+  "rechazar": {"id": 6156, "keywords": ["yo no quiero", "no querer", "no quiero"], "reason": "Rechazo expresado por la persona."},
+  "no entender": {"id": 35575, "keywords": ["confusión"], "reason": "Apoyo visual para expresar falta de comprensión; revisar familiaridad individual."},
+  "frío": {"id": 35583, "keywords": ["tener frío", "hacer frío"], "reason": "Sensación corporal, frente a un vaso con hielo."},
+  "lavar dientes": {"id": 6971, "keywords": ["cepillar los dientes", "lavar los dientes"], "reason": "Acción de cepillarse los dientes."},
+  "lavar manos": {"id": 8975, "keywords": ["lavar las manos", "lavado de manos"], "reason": "Manos bajo agua; descarta resultados de educación física."},
+  "Profesora": {"id": 2456, "keywords": ["maestra", "profesora"], "reason": "El símbolo corresponde a la etiqueta elegida."},
+  "Sentarse": {"id": 6611, "keywords": ["sentar"], "reason": "Sentarse en una silla; evita un contexto específico de piscina."}
+}

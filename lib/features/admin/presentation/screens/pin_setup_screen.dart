@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/security/security_service.dart';
 import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/perfil_nino.dart';
@@ -12,7 +13,7 @@ class PinSetupScreen extends StatefulWidget {
   final bool esPrimerInicio;
 
   const PinSetupScreen({
-    super.key, 
+    super.key,
     required this.securityService,
     required this.isarRepository,
     required this.perfilNino,
@@ -38,7 +39,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     final pin = _pinController.text.trim();
     final confirm = _confirmController.text.trim();
 
-    if (pin.isEmpty || pin.length < 4) {
+    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
       _mostrarError('El PIN debe tener al menos 4 dígitos numéricos.');
       return;
     }
@@ -51,7 +52,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     // Guardar el PIN usando Keystore de forma segura
     await widget.securityService.savePin(pin);
 
-    if (context.mounted) {
+    if (mounted) {
       if (widget.esPrimerInicio) {
         Navigator.pushReplacement(
           context,
@@ -79,8 +80,8 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   void _mostrarError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)), 
-        backgroundColor: Colors.red[600]
+        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.red[600],
       ),
     );
   }
@@ -89,11 +90,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Configuración Inicial'),
-        backgroundColor: Colors.blueAccent,
-        foregroundColor: Colors.white,
-      ),
+      appBar: AppBar(title: const Text('Configuración Inicial')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(32.0),
@@ -114,10 +111,11 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                 style: TextStyle(color: Colors.grey),
               ),
               const SizedBox(height: 32),
-              
+
               TextField(
                 controller: _pinController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 obscureText: true,
                 maxLength: 6,
                 decoration: const InputDecoration(
@@ -130,6 +128,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
               TextField(
                 controller: _confirmController,
                 keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 obscureText: true,
                 maxLength: 6,
                 decoration: const InputDecoration(
@@ -139,7 +138,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              
+
               ElevatedButton(
                 onPressed: _guardarPin,
                 style: ElevatedButton.styleFrom(
@@ -151,7 +150,10 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('GUARDAR Y CONTINUAR', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'GUARDAR Y CONTINUAR',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
             ],
           ),

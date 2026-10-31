@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/config_app.dart';
-import '../../../../core/audio/audio_service.dart';
+import '../../../../core/database/models/perfil_nino.dart';
+import '../../../../core/preferences/profile_settings.dart';
+import '../../../../core/preferences/profile_settings_store.dart';
 import '../../../../core/security/security_service.dart';
 import '../../../admin/presentation/screens/pin_setup_screen.dart';
 import 'seleccion_perfil_screen.dart';
@@ -13,69 +15,66 @@ class OnboardingScreen extends StatefulWidget {
   final bool hasPin;
   final int totalNinos;
   final int ninoActual;
-
   const OnboardingScreen({
-    super.key, 
-    required this.isarRepository, 
+    super.key,
+    required this.isarRepository,
     required this.config,
     required this.securityService,
     required this.hasPin,
     this.totalNinos = 1,
     this.ninoActual = 1,
   });
-
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _nombreNinoController = TextEditingController();
-  final _nombreTutorController = TextEditingController();
-  final _comidaController = TextEditingController();
-  final _actividadController = TextEditingController();
-  bool _vozFemenina = true; // Por defecto Niña/Mujer
-
+  final _alias = TextEditingController();
+  final _tutor = TextEditingController();
+  PerfilNino? _created;
+  bool _busy = false;
+  String? _error;
   @override
   void dispose() {
-    _nombreNinoController.dispose();
-    _nombreTutorController.dispose();
-    _comidaController.dispose();
-    _actividadController.dispose();
+    _alias.dispose();
+    _tutor.dispose();
     super.dispose();
   }
 
-  Future<void> _guardarYContinuar() async {
-    final nino = _nombreNinoController.text.trim();
-    final tutor = _nombreTutorController.text.trim();
-    final comida = _comidaController.text.trim();
-    final actividad = _actividadController.text.trim();
-
-    if (nino.isEmpty || tutor.isEmpty || comida.isEmpty || actividad.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Por favor llena todos los campos para crear la mejor plantilla posible.'), backgroundColor: Colors.orange),
+  Future<void> _save() async {
+    if (_alias.text.trim().isEmpty) {
+      setState(
+        () => _error = 'Escribe un nombre o alias para reconocer el perfil.',
       );
       return;
     }
-
-    widget.config.nombreTutor = tutor;
-    widget.config.isFirstRun = false;
-    await widget.isarRepository.guardarConfigApp(widget.config);
-    
-    // Crear el perfil del niño
-    final nuevoPerfil = await widget.isarRepository.crearPerfil(
-      nino, 
-      comida, 
-      actividad, 
-      _vozFemenina, 
-      '#B0F2B6' // Color default verde pastel
-    );
-    
-    // Configurar el TTS para el resto de la sesión (se quedará con la voz del último niño por ahora)
-    AudioService().setConfig(nuevoPerfil);
-
-    if (widget.ninoActual < widget.totalNinos) {
-      if (context.mounted) {
-        Navigator.of(context).pushReplacement(
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      widget.config.nombreTutor = _tutor.text.trim();
+      widget.config.isFirstRun = false;
+      final profile = _created ??= await widget.isarRepository.crearPerfil(
+        _alias.text.trim(),
+        null,
+        null,
+        true,
+        '#B0F2B6',
+        config: widget.config,
+      );
+      await ProfileSettingsStore.instance.save(
+        profile.id,
+        const ProfileSettings(
+          legacyLayout: false,
+          legacyVoice: false,
+          uppercase: false,
+        ),
+      );
+      if (!mounted) return;
+      if (widget.ninoActual < widget.totalNinos) {
+        Navigator.pushReplacement(
+          context,
           MaterialPageRoute(
             builder: (_) => OnboardingScreen(
               isarRepository: widget.isarRepository,
@@ -87,200 +86,103 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
         );
-      }
-    } else {
-      if (context.mounted) {
-        if (widget.hasPin) {
-          // Si ya tiene PIN, volver a la pantalla de Selección de Perfil para ver al nuevo niño
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => SeleccionPerfilScreen(
-                isarRepository: widget.isarRepository,
-                securityService: widget.securityService,
-              ),
+      } else if (!widget.hasPin) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PinSetupScreen(
+              isarRepository: widget.isarRepository,
+              securityService: widget.securityService,
+              perfilNino: profile,
+              esPrimerInicio: true,
             ),
-            (route) => false,
-          );
-        } else {
-          // Si NO tiene PIN, mandamos a configurarlo por primera vez
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => PinSetupScreen(
-                isarRepository: widget.isarRepository,
-                securityService: widget.securityService,
-                perfilNino: nuevoPerfil, // Pasamos el último
-                esPrimerInicio: true,
-              ),
+          ),
+        );
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SeleccionPerfilScreen(
+              isarRepository: widget.isarRepository,
+              securityService: widget.securityService,
             ),
-          );
-        }
+          ),
+          (_) => false,
+        );
       }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'No se pudo terminar la configuración. Puedes reintentar.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('¡Bienvenido!'),
-        backgroundColor: Colors.blue[600],
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_busy,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Crear perfil')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Icon(Icons.child_care, size: 80, color: Colors.blue[300]),
-              const SizedBox(height: 16),
-              Text(
-                'Personalicemos la experiencia\n(Perfil ${widget.ninoActual} de ${widget.totalNinos})',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Estos datos nos ayudarán a darte mejores sugerencias y construir un tablero base.',
-                style: TextStyle(color: Colors.grey, fontSize: 16),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 32),
-
-              TextField(
-                controller: _nombreNinoController,
-                decoration: InputDecoration(
-                  labelText: 'Nombre del Niño/Niña',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.face),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              TextField(
-                controller: _nombreTutorController,
-                decoration: InputDecoration(
-                  labelText: 'Tu Nombre (Padre/Tutor)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.person),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              TextField(
-                controller: _comidaController,
-                decoration: InputDecoration(
-                  labelText: 'Su comida o bebida favorita (Ej. Jugo)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.restaurant),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              TextField(
-                controller: _actividadController,
-                decoration: InputDecoration(
-                  labelText: 'Su actividad o juguete favorito (Ej. Pelota)',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.toys),
-                ),
-              ),
-              const SizedBox(height: 32),
-
-              const Text('¿Qué tipo de voz deseas que lea los pictogramas?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _BotonVoz(
-                      titulo: 'Niña / Mujer',
-                      icono: Icons.girl,
-                      color: Colors.pink[300]!,
-                      isSelected: _vozFemenina,
-                      onTap: () => setState(() => _vozFemenina = true),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _BotonVoz(
-                      titulo: 'Niño / Hombre',
-                      icono: Icons.boy,
-                      color: Colors.blue[400]!,
-                      isSelected: !_vozFemenina,
-                      onTap: () => setState(() => _vozFemenina = false),
-                    ),
-                  ),
-                ],
-              ),
-              
-              const SizedBox(height: 48),
-              ElevatedButton(
-                onPressed: _guardarYContinuar,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Colors.green[600],
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Text(
-                  widget.ninoActual < widget.totalNinos ? 'SIGUIENTE PERFIL' : 'CONFIGURAR SEGURIDAD', 
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)
-                ),
-              )
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BotonVoz extends StatelessWidget {
-  final String titulo;
-  final IconData icono;
-  final Color color;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _BotonVoz({
-    required this.titulo,
-    required this.icono,
-    required this.color,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.1) : Colors.grey[100],
-          border: Border.all(
-            color: isSelected ? color : Colors.grey[300]!,
-            width: isSelected ? 3 : 1,
-          ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
           children: [
-            Icon(icono, size: 40, color: isSelected ? color : Colors.grey),
-            const SizedBox(height: 8),
             Text(
-              titulo,
-              style: TextStyle(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? color : Colors.grey[700],
+              'Un espacio para su comunicación',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            Text('Perfil ${widget.ninoActual} de ${widget.totalNinos}'),
+            const SizedBox(height: 12),
+            const Text(
+              'Después podrás elegir un tablero por defecto, revisar sus símbolos o construirlo a su modo. '
+              'No se necesita registrar un diagnóstico.',
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: _alias,
+              enabled: !_busy && _created == null,
+              decoration: const InputDecoration(
+                labelText: 'Nombre o alias del perfil',
               ),
-            )
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _tutor,
+              enabled: !_busy && _created == null,
+              decoration: const InputDecoration(
+                labelText: 'Nombre del adulto (opcional)',
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'La voz y los apoyos visuales se pueden escuchar y previsualizar desde Preferencias.',
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Semantics(liveRegion: true, child: Text(_error!)),
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              child: Text(
+                _busy
+                    ? 'Guardando…'
+                    : widget.ninoActual < widget.totalNinos
+                    ? 'Crear y continuar'
+                    : widget.hasPin
+                    ? 'Crear perfil'
+                    : 'Crear y configurar PIN',
+              ),
+            ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

@@ -1,84 +1,108 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
-import '../../../../core/utils/logger.dart';
+
+class ArasaacResult {
+  final int id;
+  final List<String> keywords;
+  const ArasaacResult(this.id, this.keywords);
+  String get imageUrl =>
+      'https://static.arasaac.org/pictograms/$id/${id}_300.png';
+  String get label => keywords.isEmpty ? 'Símbolo $id' : keywords.first;
+}
 
 class ArasaacService {
-  final Dio _dio = Dio();
+  final Dio _dio;
+  ArasaacService({Dio? dio})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+            ),
+          );
 
-  String _normalizeForSearch(String input) {
-    var output = input.toLowerCase().trim();
-    // NO reemplazamos la 'ñ' porque Arasaac sí la soporta (y distingue n de ñ)
-    output = output.replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u');
-    return output;
-  }
+  String _normalize(String input) => input
+      .toLowerCase()
+      .trim()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u');
 
-  /// 1. Busca el ID de una palabra en la API de ARASAAC
-  Future<int?> buscarIdPalabra(String palabra) async {
+  Future<List<ArasaacResult>> search(String query) async {
+    if (query.trim().isEmpty) return [];
     try {
-      // Limpiamos y codificamos la palabra para que sea segura en la URL
-      final palabraLimpia = _normalizeForSearch(palabra);
-      final encodedPalabra = Uri.encodeComponent(palabraLimpia);
-      
       final response = await _dio.get(
-        'https://api.arasaac.org/api/pictograms/es/search/$encodedPalabra',
+        'https://api.arasaac.org/api/pictograms/es/search/${Uri.encodeComponent(_normalize(query))}',
       );
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data;
-        if (data.isNotEmpty) {
-          // Retornamos el _id del primer pictograma encontrado
-          return data[0]['_id'] as int;
-        }
+      if (response.data is! List) {
+        throw const FormatException('Respuesta inválida');
       }
-      return null;
-    } catch (e) {
-      AppLogger.error('Error buscando ID para la palabra "$palabra"', e);
-      return null;
+      return (response.data as List)
+          .whereType<Map>()
+          .where((item) => item['_id'] is int)
+          .map(
+            (item) => ArasaacResult(
+              item['_id'] as int,
+              (item['keywords'] is List ? item['keywords'] as List : [])
+                  .whereType<Map>()
+                  .map((k) => k['keyword'])
+                  .whereType<String>()
+                  .toList(),
+            ),
+          )
+          .toList();
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return [];
+      rethrow;
     }
   }
 
-  /// 2. Descarga el archivo multimedia y retorna la ruta física local absoluta
-  Future<String?> descargarMultimedia(int id, String palabra, bool esAudio) async {
+  // Compatibilidad con clientes anteriores. La interfaz nueva muestra todos los resultados.
+  Future<int?> buscarIdPalabra(String palabra) async {
+    final results = await search(palabra);
+    return results.isEmpty ? null : results.first.id;
+  }
+
+  Future<String?> descargarMultimedia(
+    int id,
+    String palabra,
+    bool esAudio,
+  ) async {
+    final base = await getApplicationDocumentsDirectory();
+    final folder = Directory('${base.path}/arasaac_media');
+    await folder.create(recursive: true);
+    final suffix = esAudio ? 'mp3' : 'png';
+    final file = File('${folder.path}/arasaac_$id.$suffix');
+    final temporary = File('${file.path}.tmp');
+    final url = esAudio
+        ? 'https://static.arasaac.org/locutions/es/${Uri.encodeComponent(_normalize(palabra))}.mp3'
+        : 'https://static.arasaac.org/pictograms/$id/${id}_300.png';
     try {
-      final palabraLimpia = _normalizeForSearch(palabra);
-      final encodedPalabra = Uri.encodeComponent(palabraLimpia);
-      
-      // Determinamos la URL dependiendo si solicitamos Audio o Imagen (PNG)
-      final url = esAudio 
-          ? 'https://static.arasaac.org/locutions/es/$encodedPalabra.mp3'
-          : 'https://static.arasaac.org/pictograms/$id/${id}_300.png';
-
-      // Obtenemos el directorio seguro y privado de la aplicación
-      final dir = await getApplicationDocumentsDirectory();
-      
-      // Creamos una subcarpeta 'arasaac_media' para mantener el orden
-      final folderPath = '${dir.path}/arasaac_media';
-      final directory = Directory(folderPath);
-      if (!await directory.exists()) {
-        await directory.create(recursive: true);
+      await _dio.download(url, temporary.path);
+      final bytes = await temporary.readAsBytes();
+      if (bytes.isEmpty ||
+          (!esAudio &&
+              (bytes.length < 8 ||
+                  bytes[0] != 137 ||
+                  bytes[1] != 80 ||
+                  bytes[2] != 78 ||
+                  bytes[3] != 71))) {
+        throw const FormatException(
+          'El recurso recibido no es una imagen PNG válida',
+        );
       }
-
-      // Definimos el nombre del archivo y la ruta final
-      final fileName = esAudio ? '${id}_$palabra.mp3' : '${id}_$palabra.png';
-      final filePath = '$folderPath/$fileName';
-
-      // Usamos dio.download para streamear y guardar el binario directo a disco
-      await _dio.download(url, filePath);
-
-      // Si todo sale bien, retornamos la ruta absoluta
-      return filePath;
-    } on DioException catch (e) {
-      if (esAudio && e.response?.statusCode == 404) {
-        // Si el audio no existe, permitimos continuar retornando ruta vacía
-        AppLogger.log('Audio no encontrado para "$palabra", se usará sin audio.');
-        return '';
-      }
-      AppLogger.error('Error descargando multimedia', e);
-      return null;
-    } catch (e) {
-      AppLogger.error('Error descargando multimedia', e);
-      return null;
+      if (await file.exists()) await file.delete();
+      await temporary.rename(file.path);
+      return file.path;
+    } on DioException catch (error) {
+      if (esAudio && error.response?.statusCode == 404) return '';
+      rethrow;
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
     }
   }
 }

@@ -1,28 +1,29 @@
-# Flujos de Usuario y UI
+# Flujos, interfaz y personalización
 
-## 1. Onboarding y Selección de Perfil
-- **Splash & Setup Inicial**: Si es el primer uso, la app solicita el nombre del Tutor y configura el PIN Maestro.
-- **Selección de Perfiles**: Pantalla principal donde se muestran todos los niños registrados. Desde aquí se puede:
-  1. Entrar al comunicador de un niño específico.
-  2. Registrar un nuevo niño (solicita su nombre, preferencias y color de avatar).
-  3. Ingresar al Panel de Administración (mediante PIN).
+## Inicio y perfiles
 
-## 2. Modo Comunicador (El Niño)
-- Interfaz inmersiva sin botón de regreso en el tablero principal.
-- Vista basada en `GridView.builder`.
-- Los botones cargan imágenes locales con `Image.file()`.
-- Al tocar un botón, se reproduce el audio inmediatamente.
-- **Navegación por Carpetas:** Si el pictograma tiene un tablero destino (ej. "Animales"), la app navega a ese sub-tablero. En los sub-tableros sí aparece un botón 🏠 para regresar al inicio.
-- Mecanismo de salida oculto: Para salir del comunicador y volver a la selección de perfiles o administración, se requiere un toque en un botón protegido o botón físico de atrás interceptado que solicite un PIN.
+La pantalla inicial prepara uno o varios perfiles. Crear un perfil requiere un alias; el nombre del adulto es opcional. No se solicita diagnóstico. El PIN se configura antes de acceder a la selección de perfiles; si existe un perfil sin PIN tras un inicio interrumpido, el siguiente arranque recupera ese paso.
 
-## 3. Modo Administrador (El Tutor)
-- Protegido por PIN.
-- Permite cambiar rápidamente entre los perfiles de los diferentes niños desde el AppBar.
-- Permite la **Generación Automática de Tableros**:
-  - Tablero Básico.
-  - Tablero Recomendado (con sub-carpetas como Animales, Alimentos y Transporte ya organizadas).
-- Permite la gestión manual de pictogramas integrando la API de ARASAAC:
-  - Búsqueda en tiempo real.
-  - Selección de categoría gramatical (color de fondo).
-  - **Selector de Destino:** Elegir si el pictograma se guarda en la raíz o dentro de una carpeta existente.
-  - **Agrupación:** Opción para crear un pictograma que actúe como una nueva carpeta vacía.
+Un perfil con contenido abre su comunicador. Si está vacío, solicita PIN antes de abrir la administración y su selección de plantillas. Añadir un perfil también requiere acceso adulto cuando ya hay PIN.
+
+## Comunicador
+
+La cabecera identifica el tablero y ofrece inicio, retorno desde subtableros y acceso adulto. La cinta muestra símbolos y etiquetas, Hablar, Quitar último y Limpiar. Deshacer recupera una frase limpiada hasta la siguiente edición; no tiene una cuenta atrás. Navegar a una carpeta conserva la frase y no añade el nombre de la carpeta.
+
+Las casillas conservan sus imágenes, etiquetas, colores y orden conocido. El orden visual anterior por color se captura una vez y se guarda por ID. Retirar una casilla deja un hueco. Los símbolos añadidos aparecen al final. Solo la administración puede moverlos explícitamente. Las columnas del diseño anterior se conservan hasta elegir otra distribución; para nuevos perfiles hay preferencias de columnas verticales y horizontales.
+
+La zona inferior permite Ayuda, No quiero, Descanso y Detener voz. Utiliza símbolos conocidos del perfil cuando están disponibles y, en otro caso, recursos del paquete incluido. Los mensajes rápidos se muestran sin borrar la frase. Descanso expresa la intención de descansar; no oculta la comunicación, impone espera ni sale al sistema.
+
+En altura reducida o con texto ampliado la zona central se desplaza; los apoyos permanecen accesibles. El tamaño del texto del sistema se respeta. Las etiquetas se ajustan en varias líneas y no se reducen con FittedBox. Cada casilla tiene nombre, acción y semántica propia; explorar con TalkBack no activa su mensaje.
+
+## Administración
+
+- Tablero: elegir un tablero del perfil, añadir/editar símbolos y carpetas, comparar resultados ARASAAC, retirar casillas y moverlas con botones.
+- Plantillas: previsualizar el núcleo, las categorías y sus símbolos antes de añadirlos. Inicio esencial: 57 casillas; Vida cotidiana: 166 casillas, 16 categorías. La instalación es repetible sin duplicados por etiqueta normalizada y conserva conflictos para revisión adulta.
+- Preferencias: frases o comunicación directa, lectura al añadir, texto, movimiento, columnas, voz instalada, volumen y velocidad. Probar voz requiere una acción explícita. Revertir recupera los valores guardados; guardar no cambia el orden de las casillas.
+
+## Estados y recuperación
+
+Carga, tablero vacío, frase vacía/preparada, locución, descanso, imagen ausente, fallo de voz, fallo de lectura y falta de red tienen representación explícita. La frase se conserva ante errores de navegación. Un tablero ausente no recurre al contenido global ni al de otro perfil. Los apoyos siguen disponibles. Cambiar de perfil o enviar la app a segundo plano detiene locuciones y anula solicitudes anteriores.
+
+La modalidad de baja estimulación no silencia la voz de comunicación automáticamente. Las preferencias de volumen son una elección explícita del adulto. La adecuación de símbolos, cantidades y apoyos se revisa con cada persona.

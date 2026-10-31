@@ -1,249 +1,219 @@
 import 'package:flutter/material.dart';
 import '../../../../core/database/isar_repository.dart';
-import '../../../../core/security/security_service.dart';
 import '../../../../core/database/models/perfil_nino.dart';
-import '../../../../core/audio/audio_service.dart';
+import '../../../../core/security/security_service.dart';
+import '../../../../core/security/admin_gate.dart';
 import '../../../communicator/presentation/screens/comunicador_screen.dart';
 import '../../../admin/presentation/screens/administrador_screen.dart';
+import '../../../admin/presentation/screens/pin_setup_screen.dart';
 import 'onboarding_screen.dart';
 
 class SeleccionPerfilScreen extends StatefulWidget {
   final IsarRepository isarRepository;
   final SecurityService securityService;
-
   const SeleccionPerfilScreen({
     super.key,
     required this.isarRepository,
     required this.securityService,
   });
-
   @override
   State<SeleccionPerfilScreen> createState() => _SeleccionPerfilScreenState();
 }
 
 class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
-  List<PerfilNino> _perfiles = [];
-  bool _isLoading = true;
-
+  List<PerfilNino> _profiles = [];
+  bool _loading = true, _opening = false;
+  String? _error;
   @override
   void initState() {
     super.initState();
-    _cargarPerfiles();
+    _load();
   }
 
-  Future<void> _cargarPerfiles() async {
-    // Si venimos de versiones anteriores, migrar automáticamente
-    await widget.isarRepository.migrarDatosAntiguos();
-
-    final perfiles = await widget.isarRepository.obtenerPerfiles();
-    if (mounted) {
-      setState(() {
-        _perfiles = perfiles;
-        _isLoading = false;
-      });
+  Future<void> _load() async {
+    try {
+      await widget.isarRepository.migrarDatosAntiguos();
+      final profiles = await widget.isarRepository.obtenerPerfiles();
+      if (mounted) {
+        setState(() {
+          _profiles = profiles;
+          _loading = false;
+          _error = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'No se pudieron recuperar los perfiles.';
+        });
+      }
     }
   }
 
-  Future<void> _seleccionarPerfil(PerfilNino perfil) async {
-    // Verificamos si el tablero principal del niño está vacío
-    final pics = await widget.isarRepository.obtenerPictogramasPorTablero(perfil.tableroPrincipalId);
-    
-    if (!mounted) return;
-
-    if (pics.isEmpty) {
-      // Es la primera vez que se entra, enviarlo al administrador para autogenerar
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => AdministradorScreen(
-            isarRepository: widget.isarRepository,
-            perfilNino: perfil,
-            esPrimerInicio: true,
+  Future<void> _select(PerfilNino profile) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final hasPin = await widget.securityService.isPinConfigured();
+      if (!mounted) return;
+      if (!hasPin) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PinSetupScreen(
+              isarRepository: widget.isarRepository,
+              securityService: widget.securityService,
+              perfilNino: profile,
+              esPrimerInicio: true,
+            ),
           ),
-        ),
+        );
+        return;
+      }
+      final pictures = await widget.isarRepository.obtenerPictogramasPorTablero(
+        profile.tableroPrincipalId,
       );
-    } else {
-      // Ya tiene tablero generado, ir directo al comunicador
-      AudioService().setConfig(perfil);
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ComunicadorScreen(
-            isarRepository: widget.isarRepository,
-            securityService: widget.securityService,
-            perfilNino: perfil,
+      if (!mounted) return;
+      if (pictures.isEmpty) {
+        final valid = await requestAdminAccess(context, widget.securityService);
+        if (!valid || !mounted) return;
+        final changeProfile = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AdministradorScreen(
+              isarRepository: widget.isarRepository,
+              perfilNino: profile,
+              esPrimerInicio: true,
+            ),
           ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _agregarNuevoPerfil() async {
-    final hasPin = await widget.securityService.isPinConfigured();
-    if (hasPin) {
-      // Pedir PIN para agregar otro perfil
-      final TextEditingController pinController = TextEditingController();
-      bool isVerifying = false;
-
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) {
-          return StatefulBuilder(
-            builder: (context, setStateDialog) {
-              return Dialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('Verificación de Administrador', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: pinController,
-                        keyboardType: TextInputType.number,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'Ingresa el PIN', border: OutlineInputBorder()),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-                          ElevatedButton(
-                            onPressed: isVerifying ? null : () async {
-                              setStateDialog(() => isVerifying = true);
-                              final valid = await widget.securityService.verifyPin(pinController.text.trim());
-                              if (valid) {
-                                if (context.mounted) Navigator.pop(context);
-                                _irAOnboarding();
-                              } else {
-                                setStateDialog(() => isVerifying = false);
-                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PIN Incorrecto'), backgroundColor: Colors.red));
-                              }
-                            },
-                            child: const Text('Verificar'),
-                          )
-                        ],
-                      )
-                    ],
-                  ),
-                ),
-              );
-            }
-          );
+        );
+        if (!mounted) return;
+        final installed = await widget.isarRepository
+            .obtenerPictogramasPorTablero(profile.tableroPrincipalId);
+        if (!mounted) return;
+        if (changeProfile != true && installed.isNotEmpty) {
+          _openCommunicator(profile);
+        } else {
+          await _load();
         }
-      );
-    } else {
-      _irAOnboarding();
+      } else {
+        _openCommunicator(profile);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'No se pudo abrir este perfil. Puedes reintentar.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _opening = false);
     }
   }
 
-  void _irAOnboarding() async {
+  void _openCommunicator(PerfilNino profile) => Navigator.pushReplacement(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ComunicadorScreen(
+        isarRepository: widget.isarRepository,
+        securityService: widget.securityService,
+        perfilNino: profile,
+      ),
+    ),
+  );
+
+  Future<void> _add() async {
+    final hasPin = await widget.securityService.isPinConfigured();
+    if (!mounted) return;
+    if (hasPin) {
+      final valid = await requestAdminAccess(context, widget.securityService);
+      if (!valid || !mounted) return;
+    }
     final config = await widget.isarRepository.obtenerConfigApp();
-    if (mounted) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => OnboardingScreen(
-            isarRepository: widget.isarRepository,
-            config: config,
-            securityService: widget.securityService,
-            hasPin: true,
-          ),
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OnboardingScreen(
+          isarRepository: widget.isarRepository,
+          config: config,
+          securityService: widget.securityService,
+          hasPin: hasPin,
         ),
-      );
-    }
-  }
-
-  Color _hexToColor(String hex) {
-    hex = hex.replaceAll('#', '');
-    if (hex.length == 6) hex = 'FF$hex';
-    return Color(int.parse(hex, radix: 16));
+      ),
+    );
+    await _load();
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (_isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-
-    return Scaffold(
-      backgroundColor: Colors.blueGrey[50],
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40.0),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    '¿Quién va a usar el comunicador hoy?',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueGrey),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 48),
-                  
-                  Wrap(
-                    spacing: 32,
-                    runSpacing: 32,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      ..._perfiles.map((perfil) => _buildAvatarPerfil(perfil)),
-                      
-                      // Botón Agregar Perfil
-                      GestureDetector(
-                        onTap: _agregarNuevoPerfil,
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 120,
-                              height: 120,
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.grey[300]!, width: 2),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Tuki Tuki')),
+    body: SafeArea(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                  '¿Quién va a comunicarse?',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 24),
+                if (_error != null) ...[
+                  Text(_error!),
+                  TextButton(onPressed: _load, child: const Text('Reintentar')),
+                ],
+                Wrap(
+                  spacing: 20,
+                  runSpacing: 20,
+                  children: _profiles.map((profile) {
+                    final raw = profile.avatarHexColor.replaceAll('#', '');
+                    final color = raw.length == 6
+                        ? int.tryParse('FF$raw', radix: 16)
+                        : null;
+                    return SizedBox(
+                      width: 180,
+                      child: OutlinedButton(
+                        onPressed: _opening ? null : () => _select(profile),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: 36,
+                                backgroundColor: color == null
+                                    ? null
+                                    : Color(color),
+                                child: const Icon(
+                                  Icons.person_outline,
+                                  size: 44,
+                                  color: Color(0xFF20332F),
+                                ),
                               ),
-                              child: const Icon(Icons.add, size: 60, color: Colors.grey),
-                            ),
-                            const SizedBox(height: 16),
-                            const Text('Añadir Perfil', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey)),
-                          ],
+                              const SizedBox(height: 12),
+                              Text(
+                                profile.nombre,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 24),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _opening ? null : _add,
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: const Text('Añadir perfil · acceso de adulto'),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAvatarPerfil(PerfilNino perfil) {
-    return GestureDetector(
-      onTap: () => _seleccionarPerfil(perfil),
-      child: Column(
-        children: [
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: _hexToColor(perfil.avatarHexColor),
-              shape: BoxShape.circle,
-              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4))],
-            ),
-            child: Icon(perfil.vozFemenina ? Icons.face_3 : Icons.face, size: 80, color: Colors.black54),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            perfil.nombre,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.blueGrey),
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }

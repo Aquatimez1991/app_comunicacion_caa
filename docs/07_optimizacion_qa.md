@@ -1,14 +1,54 @@
-# Optimización de Recursos y Quality Assurance (Fase 8)
+﻿# Verificación del rediseño
 
-## 1. Gestión de Memoria para Audio (Singleton)
-- **Problema:** Anteriormente, cada botón instanciaba un reproductor `AudioPlayer()`, saturando la memoria si habían 30 botones en el Grid.
-- **Solución:** Se implementó `AudioService` (un patrón Singleton). Al reproducir un audio, si hay uno sonando, lo corta y lanza el nuevo al instante, utilizando un único canal nativo en memoria. Se configuró para baja latencia.
+## Cobertura automatizada
 
-## 2. Ahorro Masivo de VRAM (Caché de Imágenes)
-- Se utilizó la propiedad `cacheWidth: 200` en el widget `Image.file()` de `BotonPictograma`.
-- Las imágenes en PNG que descargamos de ARASAAC miden 300x300. Al limitar la decodificación en memoria a 200px (o menos), se redujo drásticamente el peso que procesa la GPU, ideal para fluidez en tablets de baja gama.
+- Conservación del orden visual anterior, huecos y adición de nuevas casillas al final.
+- Separación entre carpeta y mensaje, conservación de frase al navegar, repeticiones deliberadas, limpiar/deshacer, ayuda y descanso.
+- Modalidad directa, error de tablero ausente y preferencias por perfil recuperables desde copia.
+- Cancelación de voz pendiente y finalizaciones obsoletas usando un backend de prueba. No equivale a probar un motor TTS físico.
+- Isar nativo real en directorios temporales: instalación repetida sin duplicados, conservación de símbolos originales, ausencia de datos parciales ante recursos ausentes, conflictos y enlaces hacia otros perfiles.
+- Existencia, decodificación y atribución de todos los símbolos de las plantillas y respeto de las variantes fijadas.
+- Widgets en teléfono vertical, tablet horizontal, teléfono horizontal y texto ampliado. Comprobaciones de objetivos táctiles Android, etiquetas y contraste en los escenarios de escala normal.
+- Vista previa de plantillas y cancelación sin instalación.
 
-## 3. Feedback Visual e Inmediatez (Haptics UI)
-- Para la mejor experiencia infantil, el feedback debe ser inmediato (<100ms).
-- Se implementó un `ScaleTransition` ultrarrápido (120ms) y un `InkWell` con un `splashColor` altamente contrastante (`Colors.white.withOpacity(0.6)`).
-- Esto le confirma al usuario que su toque fue registrado de inmediato en la pantalla, incluso antes de que la rutina asincrónica termine de decodificar y lanzar el sonido.
+Las capturas de widgets son evidencias de pruebas con datos ficticios. Las hojas de recursos se generan mediante el motor Flutter. La prueba visual usa Arial del equipo Windows para disponer de texto legible; no se incorpora esa fuente a la aplicación. Las capturas y copias de trabajo quedan en .artifacts, ignorado en Git.
+
+## Revisión Android
+
+Se construye un APK debug con JDK 17. Las pruebas manuales utilizan un emulador vacío del proyecto y un perfil ficticio. El emulador personal protegido por PIN no se utiliza como entorno de datos de prueba. Los resultados concretos y límites se registran al cerrar la verificación.
+
+## Resultados registrados el 30 de octubre de 2026
+
+- Analizador Flutter: sin incidencias.
+- Suite de 24 pruebas: aprobada. El registro local está en .artifacts/redesign-qa/tests-final.log.
+- APK debug compilado con JDK 17, instalado y abierto en un emulador aislado Android 13/API 33.
+- Alta del perfil ficticio DemoQA, configuración de PIN y verificación de acceso adulto antes de editar un perfil vacío.
+- Modo avión confirmado por Android: instalación de Vida cotidiana con 166 casillas añadidas, 0 existentes u omitidas. Los símbolos se mostraron desde archivos locales.
+- Revisión visual de la vista previa, preferencias y comunicador en teléfono y dimensiones equivalentes a tablet horizontal. Se comprobó construcción de mensaje y acceso a Detener voz; no se acredita calidad audible ni disponibilidad offline del motor TTS.
+- Actualización del APK y recuperación del perfil y sus pictogramas locales.
+- Esquemas generados de Isar sin cambios respecto a la copia inicial.
+
+Capturas con datos ficticios: [teléfono](previews/comunicador-telefono.png), [tablet emulada](previews/comunicador-tablet.png), [plantilla](previews/plantilla-vida-cotidiana.png).
+
+APK de revisión: build/app/outputs/apk/debug/app-debug.apk.
+SHA256: C03324539BA947D4270EBA4CD0534BC2B47E16DEF8DE51F3CD3533CF00455F20.
+
+## Pendientes de evaluación
+
+Comprobar en el dispositivo final TalkBack, entrada por apoyos aplicables, voz y volumen reales, motor/idioma en modo avión, restricciones de kiosco y rendimiento con el catálogo real. No se afirman latencia cero, tasas de mejora, conformidad completa de accesibilidad ni eficacia clínica. La comprensión y comodidad individuales requieren evaluación participativa accesible y voluntaria.
+
+
+## Bloqueo por perfil
+
+La revisión del bloqueo añade `lockOnBoard` a las preferencias JSON, con valor inicial activado para perfiles existentes. No modifica el esquema Isar, vocabulario ni posiciones. El adulto puede desactivarlo y guardar; se aplica al volver al tablero. El bloqueo nativo se solicita solo en el comunicador y se libera tras un PIN válido.
+
+- Suite ampliada: 33 pruebas aprobadas, incluyendo separación de preferencias, salida adulta serializada con una entrada pendiente, desactivación, cancelación de fijación sin nuevas solicitudes, error de consulta sin estado obsoleto, distinción fijación/bloqueo completo, interruptor adulto y validación de PIN.
+- Analizador Flutter: sin incidencias.
+- Compilación habitual `flutter build apk --debug --no-pub`: correcta con JDK 17.
+- APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+- SHA256: `30C9C279F75594C8A2495AD612DC8AB4B5A4F590C37F5BC972516AB49BD8CFDA`.
+- Registros locales: `.artifacts/redesign-qa/tests-board-lock.log`, `analyze-board-lock.log` y `build-board-lock.log`.
+
+La configuración de un dispositivo dedicado real y la validación de sus gestos, TalkBack y recuperación adulta requieren comprobarse en el equipo final. Ver [instrucciones y límites del bloqueo](05_seguridad_kiosk_mode.md).
+
+Prueba nativa adicional: APK instalado y actualización conservando el perfil ficticio LockQA. El emulador aislado Android 13 aceptó `dpm set-device-owner` para `CommunicatorDeviceAdminReceiver`. No se llegó a acreditar el comportamiento de Inicio/Recientes ni la vuelta adulta en Lock Task real: la inspección gráfica del emulador se bloqueó y devolvió `null root node` incluso después de reiniciarlo con otro backend gráfico. Las comprobaciones de activación/salida se acreditan en pruebas automatizadas con backend simulado, no como validación del dispositivo final. El emulador personal del usuario no se aprovisionó ni se utilizó para estos cambios.

@@ -9,7 +9,6 @@ class SetupCantidadNinosScreen extends StatefulWidget {
   final ConfigApp config;
   final SecurityService securityService;
   final bool hasPin;
-
   const SetupCantidadNinosScreen({
     super.key,
     required this.isarRepository,
@@ -17,96 +16,74 @@ class SetupCantidadNinosScreen extends StatefulWidget {
     required this.securityService,
     required this.hasPin,
   });
-
   @override
-  State<SetupCantidadNinosScreen> createState() => _SetupCantidadNinosScreenState();
+  State<SetupCantidadNinosScreen> createState() =>
+      _SetupCantidadNinosScreenState();
 }
 
 class _SetupCantidadNinosScreenState extends State<SetupCantidadNinosScreen> {
-  int _cantidad = 1;
-
-  void _continuar() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => OnboardingScreen(
-          isarRepository: widget.isarRepository,
-          config: widget.config,
-          securityService: widget.securityService,
-          hasPin: widget.hasPin,
-          totalNinos: _cantidad,
-          ninoActual: 1,
-        ),
-      ),
-    );
-  }
-
+  int _quantity = 1;
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: const Text('Configuración Inicial'),
-        backgroundColor: Colors.blue[600],
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Configuración inicial')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text(
+            'Bienvenido a Tuki Tuki',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Cada perfil conserva su propio tablero y sus preferencias. '
+            'Puedes crear uno ahora y añadir otros más adelante.',
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            '¿Cuántos perfiles quieres preparar ahora?',
+            style: TextStyle(fontSize: 20),
+          ),
+          const SizedBox(height: 20),
+          Row(
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.family_restroom, size: 80, color: Colors.blue[300]),
-              const SizedBox(height: 24),
-              const Text(
-                '¡Bienvenido!',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
+              IconButton(
+                tooltip: 'Preparar un perfil menos',
+                onPressed: _quantity > 1
+                    ? () => setState(() => _quantity--)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                '¿Cuántos niños usarán este comunicador?',
-                style: TextStyle(fontSize: 18, color: Colors.black87),
-                textAlign: TextAlign.center,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text('$_quantity', style: const TextStyle(fontSize: 32)),
               ),
-              const SizedBox(height: 48),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    onPressed: _cantidad > 1 ? () => setState(() => _cantidad--) : null,
-                    icon: const Icon(Icons.remove_circle_outline, size: 48),
-                    color: Colors.blue,
-                  ),
-                  const SizedBox(width: 24),
-                  Text(
-                    '$_cantidad',
-                    style: const TextStyle(fontSize: 48, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(width: 24),
-                  IconButton(
-                    onPressed: _cantidad < 10 ? () => setState(() => _cantidad++) : null,
-                    icon: const Icon(Icons.add_circle_outline, size: 48),
-                    color: Colors.blue,
-                  ),
-                ],
+              IconButton(
+                tooltip: 'Preparar un perfil más',
+                onPressed: () => setState(() => _quantity++),
+                icon: const Icon(Icons.add_circle_outline),
               ),
-              const SizedBox(height: 64),
-              ElevatedButton(
-                onPressed: _continuar,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Colors.green[600],
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: const Text('COMENZAR', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              )
             ],
           ),
-        ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OnboardingScreen(
+                  isarRepository: widget.isarRepository,
+                  config: widget.config,
+                  securityService: widget.securityService,
+                  hasPin: widget.hasPin,
+                  totalNinos: _quantity,
+                ),
+              ),
+            ),
+            child: const Text('Preparar perfiles'),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

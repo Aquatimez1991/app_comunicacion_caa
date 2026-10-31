@@ -1,487 +1,359 @@
-import 'package:flutter/foundation.dart';
 import 'dart:async';
-import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:kiosk_mode/kiosk_mode.dart';
 import '../../../../core/database/isar_repository.dart';
-import '../../../../core/security/security_service.dart';
-import '../../../../core/audio/audio_service.dart';
-import '../../../../shared/models/tablero.dart';
-import '../../../../shared/models/pictograma.dart';
 import '../../../../core/database/models/perfil_nino.dart';
-import '../widgets/boton_pictograma.dart';
+import '../../../../core/security/security_service.dart';
+import '../../../../core/security/admin_gate.dart';
+import '../../../../core/security/board_lock.dart';
+import '../../../../shared/models/pictograma.dart';
+import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
 import '../../../admin/presentation/screens/administrador_screen.dart';
-import '../../../../core/utils/logger.dart';
+import '../../application/comunicador_controller.dart';
+import '../widgets/boton_pictograma.dart';
+import '../widgets/barra_frase.dart';
+import '../widgets/barra_apoyos.dart';
 
 class ComunicadorScreen extends StatefulWidget {
   final IsarRepository isarRepository;
   final SecurityService securityService;
   final PerfilNino perfilNino;
-
+  final ComunicadorController? controller;
+  final BoardLockController? boardLock;
   const ComunicadorScreen({
-    super.key, 
+    super.key,
     required this.isarRepository,
     required this.securityService,
     required this.perfilNino,
+    this.controller,
+    this.boardLock,
   });
-
   @override
   State<ComunicadorScreen> createState() => _ComunicadorScreenState();
 }
 
-class _ComunicadorScreenState extends State<ComunicadorScreen> {
-  Tablero? tableroActual;
-  List<Pictograma> pictogramas = [];
-  bool isLoading = true;
-  Timer? _longPressTimer;
-
-  // Estado de la Cinta Constructora de Oraciones
-  List<Pictograma> oracionActual = [];
-  final AudioService _audioService = AudioService();
-
+class _ComunicadorScreenState extends State<ComunicadorScreen>
+    with WidgetsBindingObserver {
+  late final ComunicadorController _controller;
+  late final Listenable _changes;
+  late final BoardLockController _boardLock;
+  bool _lockInitialized = false;
+  bool _foreground = true, _refreshingLock = false;
+  Timer? _lockWatch;
+  bool _enteringAdmin = false;
   @override
   void initState() {
     super.initState();
-    _cargarTableroPrincipal();
+    WidgetsBinding.instance.addObserver(this);
+    _controller =
+        widget.controller ??
+        ComunicadorController(
+          repository: widget.isarRepository,
+          profile: widget.perfilNino,
+        );
+    _boardLock = widget.boardLock ?? BoardLockController();
+    _changes = Listenable.merge([_controller, _controller.audio, _boardLock]);
+    _controller.addListener(_onBoardLoaded);
+    _lockWatch = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (!_foreground ||
+          _enteringAdmin ||
+          !_lockInitialized ||
+          _refreshingLock) {
+        return;
+      }
+      _refreshingLock = true;
+      try {
+        await _boardLock.refresh();
+      } finally {
+        _refreshingLock = false;
+      }
+    });
+    if (widget.controller == null) unawaited(_controller.initialize());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onBoardLoaded();
+    });
   }
-  
+
+  void _onBoardLoaded() {
+    if (_lockInitialized || _controller.state.loading || _enteringAdmin) return;
+    _lockInitialized = true;
+    unawaited(
+      _boardLock.enter(enabled: _controller.state.settings.lockOnBoard),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (state != AppLifecycleState.resumed) {
+      unawaited(_controller.audio.detenerOracion());
+    } else if (!_enteringAdmin) {
+      unawaited(_boardLock.refresh());
+    }
+  }
+
   @override
   void dispose() {
-    _longPressTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _lockWatch?.cancel();
+    _controller.removeListener(_onBoardLoaded);
+    _boardLock.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _cargarTableroPrincipal() async {
-    setState(() => isLoading = true);
-    
-    final idTablero = widget.perfilNino.tableroPrincipalId;
-    if (idTablero != -1) {
-      final tablero = await widget.isarRepository.isar.tableros.get(idTablero);
-      if (tablero != null) {
-        await _cargarDatosTablero(tablero);
-        return;
-      }
+  Future<void> _openAdmin() async {
+    if (_enteringAdmin) return;
+    _enteringAdmin = true;
+    await _controller.audio.detenerOracion();
+    if (!mounted) {
+      _enteringAdmin = false;
+      return;
     }
-    
-    // Fallback por seguridad
-    final tablero = await widget.isarRepository.obtenerTableroPrincipal();
-    await _cargarDatosTablero(tablero);
-  }
-
-  int _obtenerPrioridadGramatical(String hexColor) {
-    switch (hexColor.toUpperCase()) {
-      case '#FFF3B0': return 1; // Personas (Amarillo)
-      case '#B0F2B6': return 2; // Verbos (Verde)
-      case '#FFD1A9': return 3; // Sustantivos (Naranja)
-      case '#A9DDF9': return 4; // Adjetivos (Azul)
-      default: return 5;        // Otros (Blanco)
+    final valid = await requestAdminAccess(context, widget.securityService);
+    if (!valid || !mounted) {
+      _enteringAdmin = false;
+      return;
     }
-  }
-
-  Future<void> _cargarDatosTablero(Tablero tablero) async {
-    final pics = await widget.isarRepository.obtenerPictogramasPorTablero(tablero.id);
-    
-    // Ordenamiento Gramatical Visual (Clave Fitzgerald)
-    pics.sort((a, b) {
-      final pA = _obtenerPrioridadGramatical(a.colorFondoHex ?? '');
-      final pB = _obtenerPrioridadGramatical(b.colorFondoHex ?? '');
-      return pA.compareTo(pB);
-    });
-
-    setState(() {
-      tableroActual = tablero;
-      pictogramas = pics;
-      isLoading = false;
-    });
-  }
-
-  void _navegarHaciaTablero(Tablero destino) {
-    _cargarDatosTablero(destino);
-  }
-
-  void _volverAlPrincipal() {
-    _cargarTableroPrincipal();
-  }
-
-  // --- LÓGICA DE LA CINTA DE ORACIONES ---
-
-  void _agregarAOracion(Pictograma pic) {
-    setState(() {
-      oracionActual.add(pic);
-    });
-    // Reproducimos la palabra individualmente al añadirla
-    AudioService().playAudioFisico(pic.rutaAudioLocal, textoTTS: pic.texto);
-  }
-
-  void _reproducirOracion() {
-    if (oracionActual.isEmpty) return;
-    final palabras = oracionActual.map((p) => p.texto).toList();
-    AudioService().reproducirOracion(palabras);
-  }
-
-  void _borrarUltimo() {
-    if (oracionActual.isNotEmpty) {
-      setState(() {
-        oracionActual.removeLast();
-      });
-    }
-  }
-
-  void _borrarTodo() {
-    setState(() {
-      oracionActual.clear();
-    });
-    _audioService.detenerOracion();
-  }
-
-  // --- LÓGICA DE SEGURIDAD ---
-
-  void _mostrarDialogoPin() {
-    final TextEditingController pinController = TextEditingController();
-    bool isVerifying = false;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Text(
-                      'Administración',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    TextField(
-                      controller: pinController,
-                      keyboardType: TextInputType.number,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Ingrese el PIN de seguridad',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.lock),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: isVerifying ? null : () => Navigator.of(context).pop(),
-                          child: const Text('Cancelar'),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: isVerifying ? null : () async {
-                            setStateDialog(() => isVerifying = true);
-                            final isCorrect = await widget.securityService.verifyPin(pinController.text.trim());
-                            
-                            if (isCorrect) {
-                              if (context.mounted) Navigator.of(context).pop();
-                              _desbloquearYEntrarAdmin();
-                            } else {
-                              setStateDialog(() => isVerifying = false);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('PIN Incorrecto', style: TextStyle(fontWeight: FontWeight.bold)), backgroundColor: Colors.red),
-                                );
-                              }
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, foregroundColor: Colors.white),
-                          child: isVerifying 
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : const Text('Desbloquear'),
-                        ),
-                      ],
-                    ),
-                  ],
+    bool changeProfile = false;
+    await _boardLock.releaseForAdult();
+    try {
+      if (mounted) {
+        changeProfile =
+            await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => AdministradorScreen(
+                  isarRepository: widget.isarRepository,
+                  perfilNino: widget.perfilNino,
                 ),
               ),
+            ) ??
+            false;
+      }
+    } finally {
+      if (mounted) {
+        if (changeProfile && mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => SeleccionPerfilScreen(
+                isarRepository: widget.isarRepository,
+                securityService: widget.securityService,
+              ),
+            ),
+            (_) => false,
+          );
+        } else {
+          await _controller.initialize(keepBoard: true);
+          if (mounted) {
+            await _boardLock.enter(
+              enabled: _controller.state.settings.lockOnBoard,
             );
           }
+        }
+      }
+      _enteringAdmin = false;
+    }
+  }
+
+  Widget _grid(double width, {bool shrinkWrap = false}) {
+    final state = _controller.state;
+    final landscape =
+        MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
+    final available = math.max(1.0, width - 24);
+    final requested = state.settings.legacyLayout
+        ? (available / (140 + 12)).ceil()
+        : landscape
+        ? state.settings.landscapeColumns
+        : state.settings.portraitColumns;
+    // El mínimo táctil se respeta incluso con ventanas más estrechas.
+    final columns = requested
+        .clamp(1, math.max(1, (available / 64).floor()))
+        .toInt();
+    final cell = math.max(1.0, (available - 12 * (columns - 1)) / columns);
+    final scale = MediaQuery.textScalerOf(
+      context,
+    ).scale(state.settings.labelSize);
+    final longest = state.slots.whereType<Pictograma>().fold<int>(
+      0,
+      (n, p) => math.max(n, p.texto.length),
+    );
+    final lines = math.max(
+      2,
+      (longest * scale * .65 / math.max(1, cell - 20)).ceil(),
+    );
+    final height = math.max(150.0, cell * .70 + 44 + scale * 1.35 * lines);
+    if (state.slots.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            state.loading
+                ? 'Cargando tus pictogramas…'
+                : 'Este tablero está vacío. Un adulto puede añadir pictogramas o elegir una plantilla.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20),
+          ),
+        ),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: shrinkWrap,
+      physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
+      key: PageStorageKey('board/${widget.perfilNino.id}/${state.board?.id}'),
+      padding: const EdgeInsets.all(12),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: height,
+      ),
+      itemCount: state.slots.length,
+      itemBuilder: (context, index) {
+        final picture = state.slots[index];
+        if (picture == null) {
+          return const ExcludeSemantics(child: SizedBox.shrink());
+        }
+        return BotonPictograma(
+          key: ValueKey(picture.id),
+          pictograma: picture,
+          settings: state.settings,
+          enabled: !state.loading,
+          onPictogramaTap: _controller.activate,
         );
       },
     );
   }
 
-  Future<void> _desbloquearYEntrarAdmin() async {
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    try {
-      await stopKioskMode();
-    } catch (e) {
-      AppLogger.error("Error al detener Kiosk Mode", e);
-    }
-
-    if (mounted) {
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => AdministradorScreen(
-            isarRepository: widget.isarRepository,
-            perfilNino: widget.perfilNino,
-          ),
-        ),
-      );
-
-      await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      try {
-        await startKioskMode();
-      } catch (e) {
-        AppLogger.error("Error al iniciar Kiosk Mode", e);
-      }
-      _cargarTableroPrincipal();
-    }
-  }
-
-  // --- WIDGET DE LA CINTA DE ORACIONES ---
-  
-  Widget _buildSentenceBar() {
-    return Container(
-      height: 120, // Altura fija para la cinta
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          )
-        ],
-      ),
-      child: Row(
-        children: [
-          // Botón Play
-          InkWell(
-            onTap: _reproducirOracion,
-            child: Container(
-              width: 80,
-              color: Colors.green[100],
-              child: const Center(
-                child: Icon(Icons.play_arrow, size: 50, color: Colors.green),
-              ),
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _changes,
+    builder: (context, _) {
+      final state = _controller.state;
+      final notice = state.error ?? _controller.audio.error;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (state.canGoBack) {
+            _controller.goBack();
+          } else {
+            _openAdmin();
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            leading: state.canGoBack
+                ? IconButton(
+                    tooltip: 'Volver al tablero anterior',
+                    onPressed: state.loading ? null : _controller.goBack,
+                    icon: const Icon(Icons.arrow_back),
+                  )
+                : null,
+            title: Text(
+              state.board?.nombre ?? 'Comunicador',
+              style: const TextStyle(fontSize: 20),
             ),
+            actions: [
+              IconButton(
+                tooltip: 'Ir al tablero de inicio',
+                onPressed: state.loading ? null : _controller.goHome,
+                icon: const Icon(Icons.home_outlined),
+              ),
+              IconButton(
+                tooltip: 'Acceso de adulto',
+                onPressed: _openAdmin,
+                icon: const Icon(Icons.lock_outline),
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
-          
-          // Cinta horizontal deslizable
-          Expanded(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-              itemCount: oracionActual.length,
-              itemBuilder: (context, index) {
-                final pic = oracionActual[index];
-                return _buildMiniPictograma(pic);
+          bottomNavigationBar: BarraApoyos(controller: _controller),
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final notices = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (state.loading)
+                      const LinearProgressIndicator(
+                        semanticsLabel: 'Cargando tablero',
+                      ),
+                    if (_boardLock.notice != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        child: Text(
+                          _boardLock.notice!,
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    if (notice != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              notice,
+                              style: const TextStyle(color: Color(0xFF8D3029)),
+                            ),
+                            TextButton(
+                              onPressed: _controller.retry,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (state.resting)
+                      const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Text(
+                          'Descanso · puedes seguir comunicándote',
+                          style: TextStyle(fontSize: 18),
+                        ),
+                      ),
+                    if (state.quickMessage != null && state.phrase.isNotEmpty)
+                      Semantics(
+                        liveRegion: true,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            state.quickMessage!,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+                final phrase = BarraFrase(controller: _controller);
+                if (constraints.maxHeight < 400 ||
+                    MediaQuery.textScalerOf(context).scale(18) > 27) {
+                  // En altura reducida toda la zona central se desplaza, los apoyos permanecen.
+                  return SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        phrase,
+                        notices,
+                        _grid(constraints.maxWidth, shrinkWrap: true),
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  children: [
+                    phrase,
+                    notices,
+                    Expanded(child: _grid(constraints.maxWidth)),
+                  ],
+                );
               },
             ),
           ),
-          
-          // Controles de borrado
-          Column(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: _borrarUltimo,
-                  child: Container(
-                    width: 80,
-                    color: Colors.orange[100],
-                    child: const Icon(Icons.backspace, color: Colors.deepOrange),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: _borrarTodo,
-                  child: Container(
-                    width: 80,
-                    color: Colors.red[100],
-                    child: const Icon(Icons.delete_forever, color: Colors.red),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMiniPictograma(Pictograma pic) {
-    return Container(
-      width: 90,
-      margin: const EdgeInsets.only(right: 8.0),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        border: Border.all(color: Colors.grey[300]!, width: 2),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(4.0),
-              child: pic.rutaImagenLocal.isNotEmpty
-                  ? Image.file(File(pic.rutaImagenLocal), fit: BoxFit.contain, cacheWidth: 100)
-                  : const Icon(Icons.image, color: Colors.grey),
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 2.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                pic.texto.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (isLoading || tableroActual == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Colors.blueAccent)),
+        ),
       );
-    }
-
-    return Scaffold(
-      backgroundColor: Colors.grey[200],
-      appBar: tableroActual!.id != widget.perfilNino.tableroPrincipalId
-          ? AppBar(
-              title: Text(tableroActual!.nombre, style: const TextStyle(fontWeight: FontWeight.bold)),
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.black87,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.home, size: 30),
-                onPressed: _volverAlPrincipal,
-              ),
-            )
-          : null,
-      body: Stack(
-        children: [
-          SafeArea(
-            child: Column(
-              children: [
-                // 1. La Cinta Constructora de Oraciones
-                _buildSentenceBar(),
-                
-                // 2. El Teclado de Pictogramas
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: GridView.builder(
-                      itemCount: pictogramas.length,
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 140.0,
-                        crossAxisSpacing: 12.0,
-                        mainAxisSpacing: 12.0,
-                        childAspectRatio: 1.0,
-                      ),
-                      itemBuilder: (context, index) {
-                        final pic = pictogramas[index];
-                        return BotonPictograma(
-                          pictograma: pic,
-                          onPictogramaTap: _agregarAOracion,
-                          onTableroDestino: _navegarHaciaTablero,
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Botón oculto pegado a la esquina inferior derecha
-          Positioned(
-            bottom: 0,
-            right: 0,
-            child: _BotonSecretoAdmin(
-              onUnlock: _mostrarDialogoPin,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BotonSecretoAdmin extends StatefulWidget {
-  final VoidCallback onUnlock;
-  
-  const _BotonSecretoAdmin({required this.onUnlock});
-
-  @override
-  State<_BotonSecretoAdmin> createState() => _BotonSecretoAdminState();
-}
-
-class _BotonSecretoAdminState extends State<_BotonSecretoAdmin> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this, 
-      duration: const Duration(seconds: 3)
-    )..addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        widget.onUnlock();
-        _controller.reset();
-      }
-    });
-  }
-  
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-  
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _controller.forward(),
-      onTapUp: (_) => _controller.reverse(),
-      onTapCancel: () => _controller.reverse(),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Container(
-            width: 50,
-            height: 50,
-            color: Colors.transparent, // Completamente invisible, pero táctil
-            alignment: Alignment.bottomRight, // Pegado a la esquina
-            padding: const EdgeInsets.only(bottom: 8, right: 8), // Pequeño margen interno para que no corte el icono
-            child: Opacity(
-              opacity: _controller.value, // Aparece mágicamente al dejar presionado
-              child: Transform.rotate(
-                angle: _controller.value * 2 * 3.14159, // Gira mientras aparece
-                child: const Icon(
-                  Icons.settings,
-                  color: Colors.blueGrey,
-                  size: 22, // Más pequeño y discreto
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+    },
+  );
 }

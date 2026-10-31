@@ -1,54 +1,28 @@
-# Fase 8: Empaquetado y Despliegue
+# Compilación y distribución
 
-Esta fase describe los preparativos finales para la distribución de "Tuki Tuki", asegurando una marca sólida (branding) y un código optimizado para producción.
+La aplicación conserva la marca Tuki Tuki y sus recursos de icono/splash. Esta revisión modifica interfaz, recursos de plantillas, preferencias y pruebas; no acredita una publicación en tienda.
 
-## 1. Branding: Icono y Splash Screen
+## Entorno local
 
-Para ofrecer una experiencia profesional desde el inicio, se implementaron paquetes oficiales para sobrescribir los iconos predeterminados de Android/iOS y personalizar la pantalla de carga (Splash Screen).
+Flutter 3.38.1, Dart 3.10.0. Android compileSdk 36; minSdk lo resuelve Flutter (24 en el APK debug revisado). El min_sdk_android de flutter_launcher_icons solo configura la herramienta de iconos y no sustituye el minSdk del proyecto.
 
-### Paquetes utilizados (`pubspec.yaml`)
-- `flutter_launcher_icons`: Reemplaza el ícono nativo de la app.
-- `flutter_native_splash`: Crea la pantalla de carga instantánea mostrada por el sistema operativo antes de renderizar Flutter.
+En este equipo se configuró Flutter de forma persistente para usar el JDK 17 instalado. Esta preferencia de Flutter se aplica a todos los proyectos del usuario:
 
-### Configuración
-```yaml
-flutter_launcher_icons:
-  android: "launcher_icon"
-  ios: true
-  image_path: "assets/images/tukan_logo.jpg"
-  min_sdk_android: 21
-
-flutter_native_splash:
-  color: "#4A90E2"
-  image: "assets/images/tukan_logo.jpg"
-  android: true
-  ios: true
+```powershell
+C:\flutter\bin\flutter.bat config --jdk-dir="C:\Program Files\Java\jdk-17"
+C:\flutter\bin\flutter.bat doctor -v
+C:\flutter\bin\flutter.bat build apk --debug --no-pub
 ```
 
-**Comandos de Generación (Ejecutados):**
-```bash
-flutter pub get
-dart run flutter_launcher_icons
-dart run flutter_native_splash:create
-```
+Android Studio: abrir la raíz del proyecto, usar el JDK de proyecto y de Gradle `17` y ejecutar la configuración Flutter `main.dart`. La configuración local del módulo Android apunta al SDK Android 36 instalado. Después de cambios de JDK, cerrar y reabrir el proyecto y sincronizar Gradle si se solicita. Se verificó el comando normal de Flutter sin cambiar JAVA_HOME en el proceso.
 
-## 2. Supresión de Logs en Producción (AppLogger)
+Salida de Flutter: build/app/outputs/flutter-apk/app-debug.apk. Compilación debug para revisión local, con recursos incluidos. No se han medido mejoras de tamaño o rendimiento atribuibles a esta revisión.
 
-Para prevenir la fuga de información (rutas, trazas de errores y mensajes internos) en la versión de producción (logcat de Android), se creó un Singleton estático: `AppLogger`.
+## Publicación posterior
 
-- **Ubicación:** `lib/core/utils/logger.dart`
-- **Funcionamiento:** Envuelve `debugPrint` bajo una validación de la constante global `kDebugMode`. Si la aplicación se ejecuta en modo `Release` (Producción), todos los logs son ignorados automáticamente, protegiendo así la privacidad de la aplicación.
+La configuración release existente conserva signingConfigs.debug. Preparar firma propia y distribución antes de publicar. La ofuscación o reducción de recursos no sustituyen controles de acceso ni acreditan seguridad.
 
-## 3. Instrucciones de Compilación (Producción)
+Para cualquier build release posterior, conservar símbolos y comprobar instalación, JNI, pictogramas, TTS y recuperación en el dispositivo objetivo. Las condiciones de los recursos ARASAAC son CC BY-NC-SA y requieren revisar compatibilidad con el uso previsto. Los perfiles y evidencias privadas no deben publicarse en el repositorio.
 
-Para generar el archivo instalable final (.apk), es fundamental aplicar las mejores prácticas: separación por arquitectura (Split per ABI) y Ofuscación del código (para evitar ingeniería inversa de nuestras medidas de seguridad y Kiosk Mode).
 
-**Comando Exacto de Compilación (Release):**
-```bash
-flutter build apk --split-per-abi --obfuscate --split-debug-info=build/app/outputs/symbols
-```
-
-### Explicación de los Flags:
-1. `--split-per-abi`: Genera 3 archivos APK separados (para arm64-v8a, armeabi-v7a y x86_64). Esto reduce el peso total de la app descargada en más del 40%, ya que cada dispositivo instala solo la versión de su procesador.
-2. `--obfuscate`: Oculta el código fuente original de Flutter y Dart, renombrando variables, clases y métodos. Esto hace que el código sea ilegible para posibles herramientas de descompilación.
-3. `--split-debug-info`: Obligatorio al usar ofuscación. Extrae los símbolos de depuración en una carpeta local (`build/app/outputs/symbols`) en caso de necesitar rastrear un error reportado por Crashlytics o Google Play Console.
+La compilación por CLI terminó con código 0. La recarga y sincronización visual del IDE quedan pendientes: el servicio de control de ventanas no estaba disponible durante esta corrección.
