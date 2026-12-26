@@ -11,6 +11,9 @@ import '../../../../shared/models/pictograma.dart';
 import '../../../communicator/application/board_order.dart';
 import '../../../communicator/presentation/screens/comunicador_screen.dart';
 import '../../../family_voice/family_voice_dialog.dart';
+import '../../../my_day/data/day_store.dart';
+import '../../../my_day/domain/day_agenda.dart';
+import '../../../my_day/presentation/widgets/day_panel.dart';
 import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
 import '../../../backup/application/backup_service.dart';
 import '../../../board_templates/presentation/template_library.dart';
@@ -21,12 +24,16 @@ import 'pictogram_editor_screen.dart';
 class AdministradorScreen extends StatefulWidget {
   final IsarRepository isarRepository;
   final bool esPrimerInicio;
+
+  /// El adulto venía de «Mi día».
+  final bool abrirMiDia;
   final PerfilNino perfilNino;
   const AdministradorScreen({
     super.key,
     required this.isarRepository,
     required this.perfilNino,
     this.esPrimerInicio = false,
+    this.abrirMiDia = false,
   });
   @override
   State<AdministradorScreen> createState() => _AdministradorScreenState();
@@ -122,15 +129,28 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
     if (changed == true) await _reload();
   }
 
+  Future<DayAgenda> _agenda() async {
+    try {
+      return await DayStore.instance.load(widget.perfilNino.id);
+    } catch (_) {
+      // «Mi día» ilegible no impide ordenar el tablero.
+      return const DayAgenda();
+    }
+  }
+
   Future<void> _delete(Pictograma picture) async {
+    final agenda = await _agenda();
+    final inDay = agenda.uses(picture.id);
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Retirar ${picture.texto}'),
-        content: const Text(
+        content: Text(
           'Su espacio quedará reservado para no desplazar las demás casillas. '
           'Si abre una carpeta, sus recursos se conservan. '
-          'Si tiene una foto tuya o una voz grabada, se borrarán.',
+          'Si tiene una foto tuya o una voz grabada, se borrarán.'
+          '${inDay ? ' También está en «Mi día»: allí seguirá la actividad, sin esa foto ni esa voz.' : ''}',
         ),
         actions: [
           TextButton(
@@ -147,6 +167,12 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
     if (confirmed != true) return;
     setState(() => _busy = true);
     try {
+      if (inDay) {
+        await DayStore.instance.save(
+          widget.perfilNino.id,
+          agenda.detach(picture.id, picture.texto),
+        );
+      }
       await widget.isarRepository.eliminarPictograma(picture.id);
       await _media.deleteUnused([
         picture.rutaImagenLocal,
@@ -362,8 +388,12 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 4,
-    initialIndex: widget.esPrimerInicio ? 1 : 0,
+    length: 5,
+    initialIndex: widget.esPrimerInicio
+        ? 1
+        : widget.abrirMiDia
+        ? 2
+        : 0,
     child: PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -410,6 +440,10 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                     text: 'Plantillas',
                     icon: Icon(Icons.auto_stories_outlined),
                   ),
+                  Tab(
+                    text: 'Mi día',
+                    icon: Icon(Icons.calendar_today_outlined),
+                  ),
                   Tab(text: 'Preferencias', icon: Icon(Icons.tune)),
                   Tab(text: 'Copia y PIN', icon: Icon(Icons.shield_outlined)),
                 ],
@@ -448,6 +482,13 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                             onBusyChanged: (busy) {
                               if (mounted) setState(() => _busy = busy);
                             },
+                          ),
+                          DayPanel(
+                            profile: widget.perfilNino,
+                            pictures: [
+                              for (final board in _boards)
+                                ...?_pictures[board.id],
+                            ],
                           ),
                           ProfilePreferencesPanel(
                             profile: widget.perfilNino,

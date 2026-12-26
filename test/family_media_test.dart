@@ -14,6 +14,7 @@ import 'package:app_comunicacion_caa/features/backup/application/backup_service.
 import 'package:app_comunicacion_caa/features/communicator/application/comunicador_controller.dart';
 import 'package:app_comunicacion_caa/features/family_voice/family_voice_dialog.dart';
 import 'package:app_comunicacion_caa/features/family_voice/voice_recorder.dart';
+import 'package:app_comunicacion_caa/features/my_day/data/day_store.dart';
 import 'package:app_comunicacion_caa/shared/models/family_voice.dart';
 import 'package:app_comunicacion_caa/shared/models/pictograma.dart';
 import 'package:app_comunicacion_caa/shared/models/tablero.dart';
@@ -294,6 +295,7 @@ void main() {
         final service = BackupService(
           repository,
           settingsStore: store,
+          dayStore: DayStore(directory: folder),
           directory: folder,
           voices: () async => [],
         );

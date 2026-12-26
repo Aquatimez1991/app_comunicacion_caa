@@ -4,7 +4,7 @@
 
 El catálogo tipado está en features/board_templates/data/default_board_catalog.dart. Incluye un núcleo de 28 palabras y dos puntos de partida editables: Inicio esencial (3 categorías, 57 casillas) y Vida cotidiana (16 categorías, 166 casillas, contando carpetas).
 
-Las consultas e imágenes del paquete se registran en assets/pictograms/catalog.json. selection.json fija variantes verificadas de conceptos ambiguos: petición, rechazo, falta de comprensión, frío corporal, higiene, profesora y sentarse. No se utilizan imágenes generadas como sustitutos de símbolos conocidos.
+Las consultas e imágenes del paquete se registran en assets/pictograms/catalog.json. selection.json fija variantes verificadas de conceptos ambiguos: petición, rechazo, falta de comprensión, frío corporal, higiene, profesora, sentarse y las comidas del día. No se utilizan imágenes generadas como sustitutos de símbolos conocidos.
 
 El instalador prepara los recursos desde el paquete hacia el directorio privado antes de una única transacción Isar. No necesita red. Añade al final lo que falta, conserva etiquetas e imágenes anteriores y notifica conflictos entre palabras y carpetas. Reaplicar una plantilla no vuelve a crear las mismas casillas.
 

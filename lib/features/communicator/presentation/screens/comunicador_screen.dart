@@ -9,6 +9,10 @@ import '../../../../core/security/board_lock.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
 import '../../../admin/presentation/screens/administrador_screen.dart';
+import '../../../my_day/application/day_controller.dart';
+import '../../../my_day/data/day_words.dart';
+import '../../../my_day/presentation/widgets/day_picture.dart';
+import '../../../my_day/presentation/widgets/day_view.dart';
 import '../../application/comunicador_controller.dart';
 import '../widgets/boton_pictograma.dart';
 import '../widgets/barra_frase.dart';
@@ -20,6 +24,7 @@ class ComunicadorScreen extends StatefulWidget {
   final PerfilNino perfilNino;
   final ComunicadorController? controller;
   final BoardLockController? boardLock;
+  final DayController? dayController;
   const ComunicadorScreen({
     super.key,
     required this.isarRepository,
@@ -27,6 +32,7 @@ class ComunicadorScreen extends StatefulWidget {
     required this.perfilNino,
     this.controller,
     this.boardLock,
+    this.dayController,
   });
   @override
   State<ComunicadorScreen> createState() => _ComunicadorScreenState();
@@ -41,6 +47,12 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
   bool _foreground = true, _refreshingLock = false;
   Timer? _lockWatch;
   bool _enteringAdmin = false;
+  late final DayController _day;
+  List<Pictograma>? _dayWords;
+  bool _dayOpen = false;
+
+  /// «Mi día» sustituye al tablero, no a los apoyos ni al acceso de adulto.
+  bool get _showDay => _dayOpen && _day.available;
   @override
   void initState() {
     super.initState();
@@ -52,9 +64,21 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
           profile: widget.perfilNino,
         );
     _boardLock = widget.boardLock ?? BoardLockController();
-    _changes = Listenable.merge([_controller, _controller.audio, _boardLock]);
+    _day =
+        widget.dayController ??
+        DayController(
+          profileId: widget.perfilNino.id,
+          audio: _controller.audio,
+        );
+    _changes = Listenable.merge([
+      _controller,
+      _controller.audio,
+      _boardLock,
+      _day,
+    ]);
     _controller.addListener(_onBoardLoaded);
     _lockWatch = Timer.periodic(const Duration(seconds: 2), (_) async {
+      if (_foreground) _day.refresh();
       if (!_foreground ||
           _enteringAdmin ||
           !_lockInitialized ||
@@ -75,6 +99,10 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
   }
 
   void _onBoardLoaded() {
+    if (!identical(_dayWords, _controller.words)) {
+      _dayWords = _controller.words;
+      unawaited(_day.load(_controller.words));
+    }
     if (_lockInitialized || _controller.state.loading || _enteringAdmin) return;
     _lockInitialized = true;
     unawaited(
@@ -98,9 +126,44 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
     _lockWatch?.cancel();
     _controller.removeListener(_onBoardLoaded);
     _boardLock.dispose();
+    _day.dispose();
     _controller.dispose();
     super.dispose();
   }
+
+  void _toggleDay() {
+    _controller.dismissQuick();
+    _day.refresh();
+    setState(() => _dayOpen = !_showDay);
+  }
+
+  void _goHome() {
+    setState(() => _dayOpen = false);
+    unawaited(_controller.goHome());
+  }
+
+  /// Texto e imagen: quien no lee también encuentra el camino.
+  Widget _dayButton(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.3,
+    child: OutlinedButton(
+      onPressed: _toggleDay,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_showDay)
+            const Icon(Icons.grid_view_outlined, size: 28)
+          else
+            DayPicture(_day.word(DayWords.myDay), size: 36),
+          const SizedBox(width: 8),
+          Text(_showDay ? 'Mi tablero' : 'Mi día'),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _openAdmin() async {
     if (_enteringAdmin) return;
@@ -125,6 +188,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                 builder: (_) => AdministradorScreen(
                   isarRepository: widget.isarRepository,
                   perfilNino: widget.perfilNino,
+                  abrirMiDia: _showDay,
                 ),
               ),
             ) ??
@@ -229,12 +293,15 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
     listenable: _changes,
     builder: (context, _) {
       final state = _controller.state;
+      final showDay = _showDay;
       final notice = state.error ?? _controller.audio.error;
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          if (state.canGoBack) {
+          if (showDay) {
+            _toggleDay();
+          } else if (state.canGoBack) {
             _controller.goBack();
           } else {
             _openAdmin();
@@ -242,7 +309,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
         },
         child: Scaffold(
           appBar: AppBar(
-            leading: state.canGoBack
+            leading: state.canGoBack && !showDay
                 ? IconButton(
                     tooltip: 'Volver al tablero anterior',
                     onPressed: state.loading ? null : _controller.goBack,
@@ -250,13 +317,16 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                   )
                 : null,
             title: Text(
-              state.board?.nombre ?? 'Comunicador',
+              showDay
+                  ? DayWords.myDay.text
+                  : state.board?.nombre ?? 'Comunicador',
               style: const TextStyle(fontSize: 20),
             ),
             actions: [
+              if (_day.available) _dayButton(context),
               IconButton(
                 tooltip: 'Ir al tablero de inicio',
-                onPressed: state.loading ? null : _controller.goHome,
+                onPressed: state.loading ? null : _goHome,
                 icon: const Icon(Icons.home_outlined),
               ),
               IconButton(
@@ -315,7 +385,16 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                           style: TextStyle(fontSize: 18),
                         ),
                       ),
-                    if (state.quickMessage != null && state.phrase.isNotEmpty)
+                    if (showDay && _day.error != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          _day.error!,
+                          style: const TextStyle(color: Color(0xFF8D3029)),
+                        ),
+                      ),
+                    if (state.quickMessage != null &&
+                        (showDay || state.phrase.isNotEmpty))
                       Semantics(
                         liveRegion: true,
                         child: Padding(
@@ -328,6 +407,20 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                       ),
                   ],
                 );
+                if (showDay) {
+                  return Column(
+                    children: [
+                      notices,
+                      Expanded(
+                        child: DayView(
+                          controller: _day,
+                          settings: state.settings,
+                          onUse: _controller.dismissQuick,
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 final phrase = BarraFrase(controller: _controller);
                 if (constraints.maxHeight < 400 ||
                     MediaQuery.textScalerOf(context).scale(18) > 27) {

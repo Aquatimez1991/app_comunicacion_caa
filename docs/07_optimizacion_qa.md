@@ -71,3 +71,13 @@ Fallo anterior corregido: desde el rediseño, **Editar** un pictograma existente
 - Copia guardada en Descargas, borrado de datos y restauración: la foto y la voz volvieron, y la grabación sonó en el tablero. Al retirar el pictograma se borraron sus dos archivos y ninguno más.
 
 El micrófono del emulador graba silencio y no se usó altavoz: quedan sin comprobar la calidad y el volumen de la grabación frente a la voz del dispositivo. Hay que escucharlo en la tablet real.
+
+## Mi día, 26 de diciembre de 2026
+
+- Analizador sin incidencias y 106 pruebas aprobadas, 35 de ellas nuevas. Cubren avanzar y deshacer, cambio de fecha, «Hoy no», cambios solo de hoy, un solo día por cada día de la semana, voz familiar, toque repetido, archivo ilegible, retirar un pictograma usado, copia y restauración, copias anteriores y el panel del adulto.
+- La vista del niño se comprueba en seis tamaños, también con el texto al doble. En todos, ni los apoyos ni «Terminé» y «Deshacer» cambian de sitio al pedir ayuda.
+- Emulador temporal Android 13, 1280×800, perfil ficticio con Vida cotidiana: actualización desde la versión anterior sin perder el tablero, ejemplo, «Hoy no», doble toque en «Terminé», reinicio, vertical y horizontal, copia en Descargas, borrado de datos y restauración. Tuki Juegos lee la copia nueva.
+
+Dos fallos encontrados en el emulador y corregidos: el mensaje de «Ayuda» reducía la altura y movía los botones del día, y «Hoy no» ocupaba una fila que dejaba pequeñas las imágenes.
+
+El emulador se usó sin sonido: falta escuchar las frases en la tablet real y ver si el niño entiende «Ahora» y «Después».

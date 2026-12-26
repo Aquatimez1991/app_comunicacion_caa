@@ -63,3 +63,4 @@ app.*.map.json
 *.sqlite
 *.sqlite3
 **/profile_settings/
+**/day_plans/

@@ -6,5 +6,10 @@
   "lavar dientes": {"id": 6971, "keywords": ["cepillar los dientes", "lavar los dientes"], "reason": "Acción de cepillarse los dientes."},
   "lavar manos": {"id": 8975, "keywords": ["lavar las manos", "lavado de manos"], "reason": "Manos bajo agua; descarta resultados de educación física."},
   "Profesora": {"id": 2456, "keywords": ["maestra", "profesora"], "reason": "El símbolo corresponde a la etiqueta elegida."},
-  "Sentarse": {"id": 6611, "keywords": ["sentar"], "reason": "Sentarse en una silla; evita un contexto específico de piscina."}
+  "Sentarse": {"id": 6611, "keywords": ["sentar"], "reason": "Sentarse en una silla; evita un contexto específico de piscina."},
+  "Mi día": {"id": 5898, "keywords": ["agenda"], "reason": "Agenda con el sol y la luna: el día de principio a fin."},
+  "Almorzar": {"id": 6990, "keywords": ["comida"], "reason": "Misma figura que desayunar y cenar, con el sol del mediodía; los resultados de almuerzo muestran una lonchera."},
+  "Lonche": {"id": 7160, "keywords": ["merendar"], "reason": "Misma figura, con el sol del atardecer."},
+  "Terapia": {"id": 37355, "keywords": ["logopeda"], "reason": "Profesional con un panel de comunicación; revisar con cada niño o usar una foto."},
+  "Tarea": {"id": 32556, "keywords": ["deberes"], "reason": "Estudiar en casa, frente a una ficha escolar."}
 }

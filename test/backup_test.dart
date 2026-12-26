@@ -11,6 +11,8 @@ import 'package:app_comunicacion_caa/core/resources/pictogram_pack.dart';
 import 'package:app_comunicacion_caa/features/backup/application/backup_service.dart';
 import 'package:app_comunicacion_caa/features/board_templates/application/board_template_installer.dart';
 import 'package:app_comunicacion_caa/features/board_templates/data/default_board_catalog.dart';
+import 'package:app_comunicacion_caa/features/my_day/data/day_store.dart';
+import 'package:app_comunicacion_caa/features/my_day/domain/day_agenda.dart';
 import 'package:app_comunicacion_caa/features/communicator/application/board_order.dart';
 import 'package:app_comunicacion_caa/shared/models/pictograma.dart';
 import 'package:app_comunicacion_caa/shared/models/tablero.dart';
@@ -68,6 +70,7 @@ void main() {
   late Directory oldTablet, newTablet;
   late IsarRepository source, target;
   late ProfileSettingsStore sourceStore, targetStore;
+  late DayStore sourceDays, targetDays;
   late PerfilNino ana;
   late BackupService exporter, importer;
 
@@ -79,14 +82,18 @@ void main() {
     target = await openTestRepository(newTablet, 'new');
     sourceStore = ProfileSettingsStore(directory: oldTablet);
     targetStore = ProfileSettingsStore(directory: newTablet);
+    sourceDays = DayStore(directory: oldTablet);
+    targetDays = DayStore(directory: newTablet);
     exporter = BackupService(
       source,
       settingsStore: sourceStore,
+      dayStore: sourceDays,
       directory: oldTablet,
     );
     importer = BackupService(
       target,
       settingsStore: targetStore,
+      dayStore: targetDays,
       directory: newTablet,
       voices: () async => [],
     );
@@ -229,6 +236,7 @@ void main() {
     final present = await BackupService(
       target,
       settingsStore: targetStore,
+      dayStore: targetDays,
       directory: newTablet,
       voices: () async => [
         {'name': 'es-voz', 'locale': 'es-MX'},
@@ -322,6 +330,7 @@ void main() {
     final failing = BackupService(
       target,
       settingsStore: FailingStore(directory: newTablet),
+      dayStore: targetDays,
       directory: newTablet,
       voices: () async => [],
     );
@@ -335,6 +344,128 @@ void main() {
     expect(
       await Directory('${newTablet.path}/profile_settings').list().toList(),
       isEmpty,
+    );
+  });
+
+  test(
+    '«Mi día» vuelve unido a los pictogramas nuevos, sin lo de hoy',
+    () async {
+      // Con otro perfil ya creado, los números de los pictogramas cambian.
+      final other = await target.crearPerfil(
+        'Eva',
+        null,
+        null,
+        true,
+        '#B0F2B6',
+      );
+      await BoardTemplateInstaller(
+        target,
+        settingsStore: targetStore,
+        pack: PictogramPack(directory: newTablet),
+      ).install(other, DefaultBoardCatalog.essential);
+      final date = DateTime(2026, 3, 4);
+      final word = (await source.obtenerPictogramasPorTablero(
+        ana.tableroPrincipalId,
+      )).firstWhere((p) => p.abreTableroDestino.value == null);
+      var agenda = const DayAgenda(wholeDay: true).addPlan(
+        DayPlan(
+          name: 'Día de colegio',
+          weekdays: const {1, 3},
+          steps: [
+            const DayStep(text: 'Desayunar', symbol: 'Desayunar'),
+            DayStep(text: word.texto, picture: word.id),
+            const DayStep(text: 'Ya no está', picture: 987654),
+          ],
+        ),
+      );
+      agenda = agenda.finish(date);
+      await sourceDays.save(ana.id, agenda);
+
+      final result = await importer.restore(
+        importer.read((await exporter.create()).bytes),
+      );
+      final profile = result.profiles.single;
+      final restored = await targetDays.load(profile.id);
+      expect(restored.wholeDay, isTrue);
+      expect(restored.plans.single.name, 'Día de colegio');
+      expect(restored.plans.single.weekdays, {1, 3});
+      final [breakfast, linked, lost] = restored.plans.single.steps;
+      expect((breakfast.symbol, breakfast.picture), ('Desayunar', null));
+      expect(linked.picture, isNot(word.id));
+      expect(
+        (await target.isar.pictogramas.get(linked.picture!))!.texto,
+        word.texto,
+      );
+      expect((lost.text, lost.picture), ('Ya no está', null));
+      expect(restored.day(date).current!.step.text, 'Desayunar');
+      // Lo que se añada después no repite números.
+      final ids = restored
+          .addSteps(restored.plans.single.id, [const DayStep(text: 'Nuevo')])
+          .plans
+          .single
+          .steps
+          .map((s) => s.id);
+      expect(ids.toSet(), hasLength(4));
+      expect((await targetDays.load(other.id)).plans, isEmpty);
+    },
+  );
+
+  test('una copia sin «Mi día» sirve, y una con enlaces falsos no', () async {
+    await sourceDays.save(
+      ana.id,
+      const DayAgenda().addPlan(
+        const DayPlan(
+          name: 'Día',
+          steps: [DayStep(text: 'Pan')],
+        ),
+      ),
+    );
+    final bytes = (await exporter.create()).bytes;
+    Map manifest() =>
+        jsonDecode(
+              utf8.decode(
+                ZipDecoder()
+                    .decodeBytes(bytes)
+                    .find('copia.json')!
+                    .readBytes()!,
+              ),
+            )
+            as Map;
+    Uint8List pack(Map json) {
+      final archive = Archive()
+        ..add(ArchiveFile.string('copia.json', jsonEncode(json)));
+      for (final file in ZipDecoder().decodeBytes(bytes)) {
+        if (file.name != 'copia.json') {
+          archive.add(ArchiveFile.bytes(file.name, file.readBytes()!));
+        }
+      }
+      return ZipEncoder().encodeBytes(archive);
+    }
+
+    final old = manifest();
+    (old['profiles'] as List).first.remove('day');
+    expect(old['version'], 1);
+    final result = await importer.restore(importer.read(pack(old)));
+    expect((await targetDays.load(result.profiles.single.id)).plans, isEmpty);
+    for (final place in [
+      [99, 0],
+      [0, 9999],
+      [0],
+      7,
+    ]) {
+      final wrong = manifest();
+      wrong['profiles'][0]['day']['plans'][0]['steps'][0]['picture'] = place;
+      expect(() => importer.read(pack(wrong)), failsWith('dañado'));
+    }
+  });
+
+  test('unos días ilegibles no impiden hacer la copia', () async {
+    final file = File('${oldTablet.path}/day_plans/${ana.id}.json');
+    await file.create(recursive: true);
+    await file.writeAsString('{');
+    expect(
+      importer.read((await exporter.create()).bytes).profiles,
+      hasLength(1),
     );
   });
 

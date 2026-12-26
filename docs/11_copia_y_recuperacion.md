@@ -4,7 +4,7 @@ Todo está en **Acceso de adulto → Copia y PIN**. Funciona sin conexión.
 
 ## Copia de seguridad
 
-**Guardar copia** crea un ZIP con todos los perfiles: tableros, carpetas, orden de las casillas, espacios reservados, imágenes, [fotos y voces grabadas](12_fotos_y_voces.md) y preferencias. El adulto elige el destino con el selector de documentos de Android, sin permiso de almacenamiento.
+**Guardar copia** crea un ZIP con todos los perfiles: tableros, carpetas, orden de las casillas, espacios reservados, imágenes, [fotos y voces grabadas](12_fotos_y_voces.md), días de [«Mi día»](13_mi_dia.md) y preferencias. El adulto elige el destino con el selector de documentos de Android, sin permiso de almacenamiento.
 
 **Restaurar copia** comprueba el archivo completo, muestra qué contiene y pide confirmación. Los perfiles se **añaden**; los existentes no se modifican. Si el nombre ya existe se añade «(copia)». En un dispositivo nuevo, la opción aparece en la primera pantalla y después se crea un PIN.
 
@@ -12,6 +12,7 @@ No se incluyen:
 
 - el PIN ni el código de recuperación;
 - la muestra del experimento de voz;
+- por dónde va hoy «Mi día»;
 - los tableros que ya no se alcanzan desde ningún perfil, por ejemplo tras retirar su carpeta.
 
 El ZIP **no está cifrado** y contiene nombres, vocabulario, fotos y voces. Debe guardarse en un lugar privado y fuera del dispositivo.
@@ -21,6 +22,8 @@ Si la voz elegida no existe en el dispositivo nuevo, se usa la voz en español p
 ### Formato
 
 `copia.json` (`format: tuki-tuki-copia`, `version: 1`) y una carpeta `media/`. Las referencias entre tableros y casillas son índices dentro del archivo, no IDs de Isar. En `order`, `null` es un espacio reservado; al restaurar recibe un ID negativo, que Isar nunca asigna a un símbolo.
+
+`day` guarda «Mi día»; en sus actividades, `picture` es `[tablero, casilla]`. Se añadió sin subir `version`: una copia anterior no lo tiene, y Tuki Juegos, que lee estas copias, lo ignora.
 
 Decisiones que conviene mantener:
 

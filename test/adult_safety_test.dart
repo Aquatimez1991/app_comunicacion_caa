@@ -12,6 +12,8 @@ import 'package:app_comunicacion_caa/core/theme/app_theme.dart';
 import 'package:app_comunicacion_caa/features/admin/presentation/widgets/adult_safety_panel.dart';
 import 'package:app_comunicacion_caa/features/backup/application/backup_service.dart';
 import 'package:app_comunicacion_caa/features/backup/data/backup_files.dart';
+import 'package:app_comunicacion_caa/features/my_day/data/day_store.dart';
+import 'package:app_comunicacion_caa/features/my_day/domain/day_agenda.dart';
 import 'package:app_comunicacion_caa/features/onboarding/presentation/screens/setup_cantidad_ninos_screen.dart';
 import 'package:app_comunicacion_caa/shared/models/tablero.dart';
 import 'support/fakes.dart';
@@ -19,6 +21,11 @@ import 'support/fakes.dart';
 class MemoryStore extends ProfileSettingsStore {
   @override
   Future<ProfileSettings> load(int profileId) async => const ProfileSettings();
+}
+
+class MemoryDays extends DayStore {
+  @override
+  Future<DayAgenda> load(int profileId) async => const DayAgenda();
 }
 
 class FakeFiles implements BackupFiles {
@@ -52,6 +59,7 @@ class FakeBackup extends BackupService {
           [sampleProfile()],
         ),
         settingsStore: MemoryStore(),
+        dayStore: MemoryDays(),
       );
   @override
   Future<RestoreResult> restore(BackupContents contents) async {

@@ -12,6 +12,8 @@ La cabecera identifica el tablero y ofrece inicio, retorno desde subtableros y a
 
 Las casillas conservan sus imágenes, etiquetas, colores y orden conocido. El orden visual anterior por color se captura una vez y se guarda por ID. Retirar una casilla deja un hueco. Los símbolos añadidos aparecen al final. Solo la administración puede moverlos explícitamente. Las columnas del diseño anterior se conservan hasta elegir otra distribución; para nuevos perfiles hay preferencias de columnas verticales y horizontales.
 
+**Mi día** aparece en la cabecera cuando hay algún día preparado. Muestra lo que toca ahora y lo que viene después en lugar del tablero; la frase, los apoyos y el acceso adulto se conservan. Ver [Mi día](13_mi_dia.md).
+
 La zona inferior permite Ayuda, No quiero, Descanso y Detener voz. Utiliza símbolos conocidos del perfil cuando están disponibles y, en otro caso, recursos del paquete incluido. Los mensajes rápidos se muestran sin borrar la frase. Descanso expresa la intención de descansar; no oculta la comunicación, impone espera ni sale al sistema.
 
 En altura reducida o con texto ampliado la zona central se desplaza; los apoyos permanecen accesibles. El tamaño del texto del sistema se respeta. Las etiquetas se ajustan en varias líneas y no se reducen con FittedBox. Cada casilla tiene nombre, acción y semántica propia; explorar con TalkBack no activa su mensaje.
@@ -20,6 +22,7 @@ En altura reducida o con texto ampliado la zona central se desplaza; los apoyos 
 
 - Tablero: elegir un tablero del perfil, añadir/editar símbolos y carpetas, comparar resultados ARASAAC, usar fotos propias, grabar la voz de un familiar para cada mensaje, retirar casillas y moverlas con botones. Ver [fotos y voces](12_fotos_y_voces.md).
 - Plantillas: previsualizar el núcleo, las categorías y sus símbolos antes de añadirlos. Inicio esencial: 57 casillas; Vida cotidiana: 166 casillas, 16 categorías. La instalación es repetible sin duplicados por etiqueta normalizada y conserva conflictos para revisión adulta.
+- Mi día: preparar los días de la semana y ajustar el de hoy. Ver [Mi día](13_mi_dia.md).
 - Preferencias: frases o comunicación directa, lectura al añadir, texto, movimiento, columnas, voz instalada, volumen y velocidad. Probar voz requiere una acción explícita. Revertir recupera los valores guardados; guardar no cambia el orden de las casillas.
 - Copia y PIN: guardar o restaurar una copia de todos los perfiles, cambiar el PIN y ver o crear el código de recuperación. Ver [copia y recuperación](11_copia_y_recuperacion.md).
 

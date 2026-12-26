@@ -11,6 +11,8 @@ import '../../../core/preferences/profile_settings.dart';
 import '../../../core/preferences/profile_settings_store.dart';
 import '../../../shared/models/pictograma.dart';
 import '../../../shared/models/tablero.dart';
+import '../../my_day/data/day_store.dart';
+import '../../my_day/domain/day_agenda.dart';
 
 /// Error con un mensaje listo para mostrar al adulto.
 class BackupException implements Exception {
@@ -71,6 +73,9 @@ class BackupProfile {
   final ProfileSettings _settings;
   final int _root;
   final List<_BackupBoard> _boards;
+
+  /// «Mi día», o nulo si la copia es anterior.
+  final Map? _day;
   const BackupProfile._(
     this.name,
     this._food,
@@ -80,6 +85,7 @@ class BackupProfile {
     this._settings,
     this._root,
     this._boards,
+    this._day,
   );
   int get pictures => _boards.fold(0, (n, b) => n + b.pictures.length);
 }
@@ -92,7 +98,8 @@ class BackupContents {
   const BackupContents._(this.createdAt, this.profiles, this._media);
 }
 
-/// Copia portátil de todos los perfiles: tableros, orden, preferencias y medios.
+/// Copia portátil de todos los perfiles: tableros, orden, preferencias, días
+/// preparados y medios.
 /// No incluye el PIN, su código de recuperación ni la prueba de voz.
 class BackupService {
   static const _format = 'tuki-tuki-copia';
@@ -106,14 +113,17 @@ class BackupService {
 
   final IsarRepository repository;
   final ProfileSettingsStore settingsStore;
+  final DayStore dayStore;
   final Directory? directory;
   final Future<List<Map<String, String>>> Function() voices;
   BackupService(
     this.repository, {
     ProfileSettingsStore? settingsStore,
+    DayStore? dayStore,
     this.directory,
     Future<List<Map<String, String>>> Function()? voices,
   }) : settingsStore = settingsStore ?? ProfileSettingsStore.instance,
+       dayStore = dayStore ?? DayStore.instance,
        voices = voices ?? (() => AudioService().availableVoices());
 
   static String? _imageType(Uint8List bytes) {
@@ -123,6 +133,15 @@ class BackupService {
     if (starts([137, 80, 78, 71])) return 'png';
     if (starts([255, 216, 255])) return 'jpg';
     return null;
+  }
+
+  Future<DayAgenda?> _day(int profileId) async {
+    try {
+      return await dayStore.load(profileId);
+    } on FormatException {
+      // Unos días ilegibles no deben impedir guardar los tableros.
+      return null;
+    }
   }
 
   Future<BackupFile> create() async {
@@ -172,6 +191,7 @@ class BackupService {
         for (var i = 0; i < boards.length; i++) boards[i].id: i,
       };
       final boardEntries = <Map<String, dynamic>>[];
+      final places = <int, List<int>>{};
       for (final board in boards) {
         final pictures = await repository.obtenerPictogramasPorTablero(
           board.id,
@@ -183,6 +203,7 @@ class BackupService {
         for (final picture in pictures) {
           final image = await addMedia(picture.rutaImagenLocal, image: true);
           if (image == null) withoutImage++;
+          places[picture.id] = [boardEntries.length, pictureEntries.length];
           pictureEntries.add({
             'text': picture.texto,
             'image': image,
@@ -210,6 +231,8 @@ class BackupService {
         'settings': settings.toJson()..remove('boardOrders'),
         'rootBoard': root,
         'boards': boardEntries,
+        // Añadido sin cambiar de versión: quien no lo conoce, lo ignora.
+        'day': (await _day(profile.id))?.export((id) => places[id]),
       });
     }
     final now = DateTime.now();
@@ -304,6 +327,19 @@ class BackupService {
             ),
           );
         }
+        final day = profile['day'] as Map?;
+        if (day != null) {
+          DayAgenda.fromJson(
+            day,
+            picture: (place) {
+              final [board, picture] = (place as List).cast<int>();
+              return within(
+                picture,
+                boards[within(board, boards.length)].pictures.length,
+              );
+            },
+          );
+        }
         profiles.add(
           BackupProfile._(
             profile['name'] as String,
@@ -316,6 +352,7 @@ class BackupService {
             ),
             within(profile['rootBoard'], boards.length),
             boards,
+            day,
           ),
         );
       }
@@ -390,6 +427,7 @@ class BackupService {
             await isar.tableros.put(board);
           }
           final orders = <int, List<int>>{};
+          final pictureIds = <List<int>>[];
           for (var b = 0; b < boards.length; b++) {
             final ids = <int>[];
             for (final item in source._boards[b].pictures) {
@@ -407,6 +445,7 @@ class BackupService {
                 await picture.abreTableroDestino.save();
               }
             }
+            pictureIds.add(ids);
             // Los huecos usan IDs negativos: Isar nunca se los dará a un símbolo.
             var hole = 0;
             final order = source._boards[b].order;
@@ -434,6 +473,18 @@ class BackupService {
           }
           // Dentro de la transacción: si falla, tampoco queda el perfil a medias.
           await settingsStore.save(profile.id, settings);
+          if (source._day case final day?) {
+            await dayStore.save(
+              profile.id,
+              DayAgenda.fromJson(
+                day,
+                picture: (place) {
+                  final [board, picture] = (place as List).cast<int>();
+                  return pictureIds[board][picture];
+                },
+              ),
+            );
+          }
           profiles.add(profile);
         }
         final config = await isar.configApps.get(1) ?? ConfigApp();
@@ -443,6 +494,7 @@ class BackupService {
     } catch (_) {
       for (final id in created) {
         await settingsStore.delete(id);
+        await dayStore.delete(id);
       }
       if (await folder.exists()) await folder.delete(recursive: true);
       throw const BackupException(

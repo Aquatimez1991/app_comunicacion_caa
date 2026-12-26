@@ -29,6 +29,7 @@ class ComunicadorController extends ChangeNotifier {
   List<Pictograma?> _slots = [];
   final List<Pictograma> _phrase = [];
   final Map<String, Pictograma> _known = {};
+  List<Pictograma> _words = const [];
   List<Pictograma>? _undo;
   final List<int> _history = [];
   Set<int> _allowed = {};
@@ -51,6 +52,9 @@ class ComunicadorController extends ChangeNotifier {
   void _emit() {
     if (!_disposed) notifyListeners();
   }
+
+  /// Palabras de todos sus tableros. La lista es otra cada vez que se recargan.
+  List<Pictograma> get words => _words;
 
   Pictograma? knownSupport(String text) => _known[text.toLowerCase()];
 
@@ -77,6 +81,7 @@ class ComunicadorController extends ChangeNotifier {
           }
         }
       }
+      _words = List.unmodifiable(current.values);
       // Un adulto pudo cambiar la foto o la voz de una palabra ya elegida.
       Pictograma refresh(Pictograma p) => current[p.id] ?? p;
       _phrase.setAll(0, _phrase.map(refresh).toList());
@@ -205,6 +210,13 @@ class ComunicadorController extends ChangeNotifier {
       knownSupport(message)?.familyVoice ?? '',
       textoTTS: message,
     );
+  }
+
+  /// Retira el último apoyo mostrado al pasar a otra cosa.
+  void dismissQuick() {
+    if (_quickMessage == null) return;
+    _quickMessage = null;
+    _emit();
   }
 
   Future<void> toggleRest() async {

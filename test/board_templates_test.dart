@@ -13,6 +13,7 @@ import 'package:app_comunicacion_caa/core/resources/pictogram_pack.dart';
 import 'package:app_comunicacion_caa/features/board_templates/application/board_template_installer.dart';
 import 'package:app_comunicacion_caa/features/board_templates/data/default_board_catalog.dart';
 import 'package:app_comunicacion_caa/features/board_templates/domain/board_template.dart';
+import 'package:app_comunicacion_caa/features/my_day/data/day_words.dart';
 import 'package:app_comunicacion_caa/shared/models/pictograma.dart';
 import 'package:app_comunicacion_caa/shared/models/tablero.dart';
 
@@ -45,14 +46,22 @@ void main() {
           reason: 'Selección revisada: ${entry.key}',
         );
       }
-      for (final template in DefaultBoardCatalog.all) {
-        for (final query in template.searches) {
-          expect(catalog.containsKey(query), isTrue, reason: query);
-          final entry = catalog[query] as Map;
-          expect(entry['license'], 'CC BY-NC-SA');
-          expect(entry['source'], startsWith('https://arasaac.org/'));
-          paths.add(entry['asset'] as String);
-        }
+      for (final query in {
+        for (final template in DefaultBoardCatalog.all) ...template.searches,
+        for (final word in DayWords.all) word.search,
+        for (final step in [
+          DayWords.myDay,
+          DayWords.now,
+          DayWords.next,
+          DayWords.done,
+        ])
+          step.symbol!,
+      }) {
+        expect(catalog.containsKey(query), isTrue, reason: query);
+        final entry = catalog[query] as Map;
+        expect(entry['license'], 'CC BY-NC-SA');
+        expect(entry['source'], startsWith('https://arasaac.org/'));
+        paths.add(entry['asset'] as String);
       }
       for (final path in paths) {
         final data = await rootBundle.load(path);
