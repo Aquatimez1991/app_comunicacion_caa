@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../application/comunicador_controller.dart';
@@ -17,7 +18,7 @@ class BarraFrase extends StatefulWidget {
 class _BarraFraseState extends State<BarraFrase> {
   final _scroll = ScrollController();
   int _shown = 0;
-  (bool, bool)? _layout;
+  (bool, String?)? _layout;
 
   @override
   void dispose() {
@@ -28,8 +29,8 @@ class _BarraFraseState extends State<BarraFrase> {
   /// La palabra recién añadida siempre queda a la vista.
   void _followLast() {
     final state = widget.controller.state, length = state.phrase.length;
-    // Girar la pantalla o mostrar un apoyo cambia el ancho disponible.
-    final layout = (widget.compact, state.quickMessage != null);
+    // Girar la pantalla o cambiar de apoyo cambia el ancho disponible.
+    final layout = (widget.compact, state.quickMessage);
     if (length > _shown || layout != _layout) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _scroll.hasClients) {
@@ -56,7 +57,23 @@ class _BarraFraseState extends State<BarraFrase> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _message(height: 82 + 38 * scale, width: (_) => 112),
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                // Deja sitio al menos para una palabra de la frase.
+                ?_quick(
+                  scale,
+                  math.max(
+                    constraints.maxWidth / 2,
+                    constraints.maxWidth - 124,
+                  ),
+                ),
+                Expanded(
+                  child: _message(height: 82 + 38 * scale, width: (_) => 112),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -81,7 +98,6 @@ class _BarraFraseState extends State<BarraFrase> {
   Widget _row(BuildContext context) {
     final controller = widget.controller, state = controller.state;
     final scale = MediaQuery.textScalerOf(context).scale(18) / 18;
-    final quick = state.phrase.isEmpty ? null : state.quickMessage;
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -94,21 +110,7 @@ class _BarraFraseState extends State<BarraFrase> {
             label: const Text('Hablar'),
           ),
           const SizedBox(width: 12),
-          // El apoyo rápido se lee aquí, sin empujar las casillas.
-          if (quick != null)
-            Container(
-              constraints: BoxConstraints(maxWidth: 150 * scale),
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8EFE6),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(quick, style: const TextStyle(fontSize: 20)),
-              ),
-            ),
+          ?_quick(scale),
           Expanded(
             child: _message(
               height: 72 + 24 * scale,
@@ -138,6 +140,36 @@ class _BarraFraseState extends State<BarraFrase> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  /// El apoyo rápido se lee junto a la frase, sin empujar las casillas.
+  Widget? _quick(double scale, [double available = double.infinity]) {
+    final state = widget.controller.state, text = state.quickMessage;
+    if (text == null || state.phrase.isEmpty) return null;
+    return Container(
+      constraints: BoxConstraints(maxWidth: math.min(150 * scale, available)),
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8EFE6),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Semantics(
+        liveRegion: true,
+        // Solo se reduce si una palabra no cabe entera en una pantalla estrecha.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 134 * scale),
+            child: Text(
+              text,
+              textWidthBasis: TextWidthBasis.longestLine,
+              style: const TextStyle(fontSize: 20),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -25,9 +25,16 @@ class BarraApoyos extends StatelessWidget {
               () => controller.quick('No quiero'),
             ),
             _support(
-              controller.state.resting ? 'Volver' : 'Descanso',
+              'Descanso',
               'Descansar',
               controller.toggleRest,
+              // Reserva el ancho de los dos textos: al cambiar, ningún apoyo
+              // se mueve.
+              label: IndexedStack(
+                index: controller.state.resting ? 1 : 0,
+                alignment: AlignmentDirectional.centerStart,
+                children: const [Text('Descanso'), Text('Volver')],
+              ),
             ),
             OutlinedButton.icon(
               onPressed: controller.audio.detenerOracion,
@@ -39,25 +46,29 @@ class BarraApoyos extends StatelessWidget {
       ),
     ),
   );
-  Widget _support(String text, String search, VoidCallback action) =>
-      OutlinedButton(
-        onPressed: action,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _image(text, search),
-              const SizedBox(width: 8),
-              Text(text),
-            ],
-          ),
-        ),
-      );
+  Widget _support(
+    String text,
+    String search,
+    VoidCallback action, {
+    Widget? label,
+  }) => OutlinedButton(
+    onPressed: action,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _image(text, search),
+          const SizedBox(width: 8),
+          label ?? Text(text),
+        ],
+      ),
+    ),
+  );
 
   Widget _image(String text, String search) {
     final known = controller.knownSupport(
-      text == 'Descanso' || text == 'Volver' ? 'Descansar' : text,
+      text == 'Descanso' ? 'Descansar' : text,
     );
     if (known == null || known.rutaImagenLocal.isEmpty) {
       return BundledPictogram(search, size: 32);

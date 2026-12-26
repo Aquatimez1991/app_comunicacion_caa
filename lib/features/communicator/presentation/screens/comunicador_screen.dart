@@ -305,9 +305,12 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
       final showDay = _showDay;
       final notice = state.error ?? _controller.audio.error;
       final compact = _compact(context);
+      // En la cabecera, para que empezar a descansar no baje las casillas.
       final status = state.resting
           ? 'Descanso · puedes seguir comunicándote'
-          : _boardLock.notice;
+          : compact
+          ? _boardLock.notice
+          : null;
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
@@ -339,7 +342,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                       : state.board?.nombre ?? 'Comunicador',
                   style: const TextStyle(fontSize: 20, height: 1.15),
                 ),
-                if (compact && status != null)
+                if (status != null)
                   Text(
                     status,
                     overflow: TextOverflow.ellipsis,
@@ -398,14 +401,6 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                           ],
                         ),
                       ),
-                    if (!compact && state.resting)
-                      const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Text(
-                          'Descanso · puedes seguir comunicándote',
-                          style: TextStyle(fontSize: 18),
-                        ),
-                      ),
                     if (showDay && _day.error != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -414,8 +409,8 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                           style: const TextStyle(color: Color(0xFF8D3029)),
                         ),
                       ),
-                    if (state.quickMessage != null &&
-                        (showDay || !compact && state.phrase.isNotEmpty))
+                    // En el tablero se lee en la barra del mensaje.
+                    if (showDay && state.quickMessage != null)
                       Semantics(
                         liveRegion: true,
                         child: Padding(

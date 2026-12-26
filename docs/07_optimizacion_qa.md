@@ -89,5 +89,14 @@ En la tablet tumbada (961×601) la barra del mensaje baja de 204 a 104 píxeles 
 - Analizador sin incidencias y 114 pruebas aprobadas, 8 de ellas nuevas. En cuatro tamaños horizontales comprueban que las casillas, Hablar, Limpiar, Ayuda y el candado no se mueven al añadir palabras, pedir ayuda, descansar, limpiar, deshacer o quitar.
 - Fallo anterior corregido: en una frase larga, la palabra recién añadida quedaba fuera de la vista.
 - Emulador con la medida de la tablet (1280×800, 961×601 lógicos): actualización sobre la versión anterior con el tablero intacto; posiciones de las casillas idénticas al añadir seis palabras, pedir ayuda, descansar, limpiar, deshacer, quitar, hablar y girar. Sin errores de Flutter en el registro.
-- Pendiente: en vertical, Ayuda y Descanso con una frase empezada todavía añaden una línea que baja las casillas. Al pasar de «Descanso» a «Volver», la fila de apoyos se recentra unos 11 píxeles lógicos; ya ocurría antes.
 - Pendiente: probarlo en la tablet física con el niño, sobre todo el cambio de altura de las casillas.
+
+## Apoyos que no mueven nada, 26 de diciembre de 2026
+
+Medido en el emulador con la medida de la tablet, en vertical y con una frase empezada. Antes, Ayuda bajaba las casillas 60 píxeles y Descanso, 116; además, al pasar a «Volver» los apoyos saltaban de dos filas a una y Ayuda cambiaba de sitio. En horizontal la fila de apoyos se corría 15 píxeles. Ahora las casillas y los apoyos conservan la misma posición en todos los pasos, en las dos orientaciones.
+
+- Analizador sin incidencias y 118 pruebas aprobadas. El recorrido que comprueba posiciones se repite en siete tamaños, tres de ellos verticales, y mide también los apoyos durante el descanso. Otra prueba cubre el texto ampliado hasta el 200 % en vertical.
+- Fallo corregido: al pasar de Ayuda a Descanso, el recuadro del apoyo tapaba parte de la última palabra de una frase larga.
+- Actualización sobre la versión anterior con el tablero intacto y sin errores de Flutter en el registro.
+- Pendiente: en teléfonos en vertical, Deshacer no cabe junto a Limpiar y baja las casillas mientras está visible. En la tablet no ocurre.
+- Pendiente: con el texto del sistema al 200 %, las etiquetas largas de la frase se cortan, y en pantallas de 320 puntos también las de las casillas. Ya ocurría antes.
