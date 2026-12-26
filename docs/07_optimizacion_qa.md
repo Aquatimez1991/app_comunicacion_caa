@@ -81,3 +81,13 @@ El micrófono del emulador graba silencio y no se usó altavoz: quedan sin compr
 Dos fallos encontrados en el emulador y corregidos: el mensaje de «Ayuda» reducía la altura y movía los botones del día, y «Hoy no» ocupaba una fila que dejaba pequeñas las imágenes.
 
 El emulador se usó sin sonido: falta escuchar las frases en la tablet real y ver si el niño entiende «Ahora» y «Después».
+
+## Mensaje compacto en horizontal, 26 de diciembre de 2026
+
+En la tablet tumbada (961×601) la barra del mensaje baja de 204 a 104 píxeles lógicos y el aviso de bloqueo deja de ocupar una línea: se ve algo más de una fila y media de casillas, donde antes se veía una. El tamaño, el orden y la columna de cada casilla no cambian; todas suben a la vez.
+
+- Analizador sin incidencias y 114 pruebas aprobadas, 8 de ellas nuevas. En cuatro tamaños horizontales comprueban que las casillas, Hablar, Limpiar, Ayuda y el candado no se mueven al añadir palabras, pedir ayuda, descansar, limpiar, deshacer o quitar.
+- Fallo anterior corregido: en una frase larga, la palabra recién añadida quedaba fuera de la vista.
+- Emulador con la medida de la tablet (1280×800, 961×601 lógicos): actualización sobre la versión anterior con el tablero intacto; posiciones de las casillas idénticas al añadir seis palabras, pedir ayuda, descansar, limpiar, deshacer, quitar, hablar y girar. Sin errores de Flutter en el registro.
+- Pendiente: en vertical, Ayuda y Descanso con una frase empezada todavía añaden una línea que baja las casillas. Al pasar de «Descanso» a «Volver», la fila de apoyos se recentra unos 11 píxeles lógicos; ya ocurría antes.
+- Pendiente: probarlo en la tablet física con el niño, sobre todo el cambio de altura de las casillas.

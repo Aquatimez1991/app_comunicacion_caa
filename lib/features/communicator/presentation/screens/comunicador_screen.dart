@@ -219,6 +219,15 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
     }
   }
 
+  /// Con la pantalla tumbada la altura es lo que falta: el mensaje va en una
+  /// fila y los avisos, en la cabecera.
+  static bool _compact(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height &&
+        size.width >= 600 &&
+        MediaQuery.textScalerOf(context).scale(18) <= 27;
+  }
+
   Widget _grid(double width, {bool shrinkWrap = false}) {
     final state = _controller.state;
     final landscape =
@@ -295,6 +304,10 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
       final state = _controller.state;
       final showDay = _showDay;
       final notice = state.error ?? _controller.audio.error;
+      final compact = _compact(context);
+      final status = state.resting
+          ? 'Descanso · puedes seguir comunicándote'
+          : _boardLock.notice;
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
@@ -316,11 +329,23 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                     icon: const Icon(Icons.arrow_back),
                   )
                 : null,
-            title: Text(
-              showDay
-                  ? DayWords.myDay.text
-                  : state.board?.nombre ?? 'Comunicador',
-              style: const TextStyle(fontSize: 20),
+            title: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  showDay
+                      ? DayWords.myDay.text
+                      : state.board?.nombre ?? 'Comunicador',
+                  style: const TextStyle(fontSize: 20, height: 1.15),
+                ),
+                if (compact && status != null)
+                  Text(
+                    status,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, height: 1.15),
+                  ),
+              ],
             ),
             actions: [
               if (_day.available) _dayButton(context),
@@ -344,11 +369,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                 final notices = Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (state.loading)
-                      const LinearProgressIndicator(
-                        semanticsLabel: 'Cargando tablero',
-                      ),
-                    if (_boardLock.notice != null)
+                    if (!compact && _boardLock.notice != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -377,7 +398,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                           ],
                         ),
                       ),
-                    if (state.resting)
+                    if (!compact && state.resting)
                       const Padding(
                         padding: EdgeInsets.all(8),
                         child: Text(
@@ -394,7 +415,7 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                         ),
                       ),
                     if (state.quickMessage != null &&
-                        (showDay || state.phrase.isNotEmpty))
+                        (showDay || !compact && state.phrase.isNotEmpty))
                       Semantics(
                         liveRegion: true,
                         child: Padding(
@@ -407,40 +428,64 @@ class _ComunicadorScreenState extends State<ComunicadorScreen>
                       ),
                   ],
                 );
-                if (showDay) {
-                  return Column(
-                    children: [
-                      notices,
-                      Expanded(
-                        child: DayView(
-                          controller: _day,
-                          settings: state.settings,
-                          onUse: _controller.dismissQuick,
+                // Encima de lo demás: cargar una carpeta no mueve las casillas.
+                Widget loading(Widget child) => Stack(
+                  children: [
+                    child,
+                    if (state.loading)
+                      const Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: LinearProgressIndicator(
+                          semanticsLabel: 'Cargando tablero',
                         ),
                       ),
-                    ],
-                  );
-                }
-                final phrase = BarraFrase(controller: _controller);
-                if (constraints.maxHeight < 400 ||
-                    MediaQuery.textScalerOf(context).scale(18) > 27) {
-                  // En altura reducida toda la zona central se desplaza, los apoyos permanecen.
-                  return SingleChildScrollView(
-                    child: Column(
+                  ],
+                );
+                if (showDay) {
+                  return loading(
+                    Column(
                       children: [
-                        phrase,
                         notices,
-                        _grid(constraints.maxWidth, shrinkWrap: true),
+                        Expanded(
+                          child: DayView(
+                            controller: _day,
+                            settings: state.settings,
+                            onUse: _controller.dismissQuick,
+                          ),
+                        ),
                       ],
                     ),
                   );
                 }
-                return Column(
-                  children: [
-                    phrase,
-                    notices,
-                    Expanded(child: _grid(constraints.maxWidth)),
-                  ],
+                final phrase = BarraFrase(
+                  controller: _controller,
+                  compact: compact,
+                );
+                if (constraints.maxHeight < (compact ? 340 : 400) ||
+                    MediaQuery.textScalerOf(context).scale(18) > 27) {
+                  // En altura reducida toda la zona central se desplaza, los apoyos permanecen.
+                  return loading(
+                    SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          phrase,
+                          notices,
+                          _grid(constraints.maxWidth, shrinkWrap: true),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                return loading(
+                  Column(
+                    children: [
+                      phrase,
+                      notices,
+                      Expanded(child: _grid(constraints.maxWidth)),
+                    ],
+                  ),
                 );
               },
             ),

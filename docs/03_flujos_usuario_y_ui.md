@@ -8,7 +8,9 @@ Un perfil con contenido abre su comunicador. Si está vacío, solicita PIN antes
 
 ## Comunicador
 
-La cabecera identifica el tablero y ofrece inicio, retorno desde subtableros y acceso adulto. La cinta muestra símbolos y etiquetas, Hablar, Quitar último y Limpiar. Deshacer recupera una frase limpiada hasta la siguiente edición; no tiene una cuenta atrás. Navegar a una carpeta conserva la frase y no añade el nombre de la carpeta.
+La cabecera identifica el tablero y ofrece inicio, retorno desde subtableros y acceso adulto. La cinta muestra símbolos y etiquetas, Hablar, Quitar último y Limpiar. Deshacer recupera una frase limpiada hasta la siguiente edición; no tiene una cuenta atrás. Navegar a una carpeta conserva la frase y no añade el nombre de la carpeta. La última palabra añadida queda siempre a la vista.
+
+Con la pantalla tumbada, la frase y sus acciones ocupan una sola fila: Hablar a la izquierda; Quitar último y Limpiar a la derecha. Deshacer aparece en el sitio de Quitar último, que solo sobra con la frase vacía; en el de Limpiar, un doble toque desharía lo recién limpiado. El aviso de bloqueo y el de descanso pasan a la cabecera, y el apoyo rápido se lee dentro de la fila, de modo que pedir ayuda o descansar no desplaza las casillas. En vertical, o con el texto del sistema por encima del 150 %, se mantiene la distribución en dos filas.
 
 Las casillas conservan sus imágenes, etiquetas, colores y orden conocido. El orden visual anterior por color se captura una vez y se guarda por ID. Retirar una casilla deja un hueco. Los símbolos añadidos aparecen al final. Solo la administración puede moverlos explícitamente. Las columnas del diseño anterior se conservan hasta elegir otra distribución; para nuevos perfiles hay preferencias de columnas verticales y horizontales.
 
