@@ -34,7 +34,7 @@ adb -s <emulador_de_pruebas> shell dpm set-device-owner com.caa.app_comunicacion
 
 No ejecutar este aprovisionamiento en un equipo personal con datos. La preparación de un dispositivo real debe planificarse con su adulto responsable; los requisitos de Android pueden exigir un equipo recién preparado. No se restablece ni se aprovisiona ningún dispositivo del usuario como parte de las pruebas del proyecto.
 
-Recuperación habitual: abrir Acceso de adulto, introducir el PIN, administrar y desactivar la opción si se necesita salir libremente. Antes de entregar un equipo dedicado comprobar el PIN y el retorno adulto; guardar el PIN bajo control adulto. El bloqueo se aplica a la sesión del tablero, no sustituye el aprovisionamiento de arranque ni convierte la aplicación en un launcher del sistema.
+Recuperación habitual: abrir Acceso de adulto, introducir el PIN, administrar y desactivar la opción si se necesita salir libremente. Antes de entregar un equipo dedicado comprobar el PIN y el retorno adulto, y anotar el código de recuperación: permite crear otro PIN desde el diálogo **Olvidé el PIN** sin salir del bloqueo. Guardar ambos bajo control adulto. El bloqueo se aplica a la sesión del tablero, no sustituye el aprovisionamiento de arranque ni convierte la aplicación en un launcher del sistema.
 
 ## Prueba en el dispositivo final
 

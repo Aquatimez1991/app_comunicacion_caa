@@ -9,7 +9,9 @@ import '../../../../shared/models/pictograma.dart';
 import '../../../communicator/application/board_order.dart';
 import '../../../communicator/presentation/screens/comunicador_screen.dart';
 import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
+import '../../../backup/application/backup_service.dart';
 import '../../../board_templates/presentation/template_library.dart';
+import '../widgets/adult_safety_panel.dart';
 import '../widgets/profile_preferences_panel.dart';
 import 'pictogram_editor_screen.dart';
 
@@ -324,7 +326,7 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
+    length: 4,
     initialIndex: widget.esPrimerInicio ? 1 : 0,
     child: PopScope(
       canPop: !_busy,
@@ -373,6 +375,7 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                     icon: Icon(Icons.auto_stories_outlined),
                   ),
                   Tab(text: 'Preferencias', icon: Icon(Icons.tune)),
+                  Tab(text: 'Copia y PIN', icon: Icon(Icons.shield_outlined)),
                 ],
               ),
             ),
@@ -418,6 +421,13 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                                             .tableroPrincipalId] ??
                                         [])
                                     .firstOrNull,
+                          ),
+                          AdultSafetyPanel(
+                            backup: BackupService(widget.isarRepository),
+                            security: SecurityService(),
+                            onBusyChanged: (busy) {
+                              if (mounted) setState(() => _busy = busy);
+                            },
                           ),
                         ],
                       ),

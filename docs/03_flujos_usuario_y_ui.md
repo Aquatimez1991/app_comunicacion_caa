@@ -21,6 +21,7 @@ En altura reducida o con texto ampliado la zona central se desplaza; los apoyos 
 - Tablero: elegir un tablero del perfil, añadir/editar símbolos y carpetas, comparar resultados ARASAAC, retirar casillas y moverlas con botones.
 - Plantillas: previsualizar el núcleo, las categorías y sus símbolos antes de añadirlos. Inicio esencial: 57 casillas; Vida cotidiana: 166 casillas, 16 categorías. La instalación es repetible sin duplicados por etiqueta normalizada y conserva conflictos para revisión adulta.
 - Preferencias: frases o comunicación directa, lectura al añadir, texto, movimiento, columnas, voz instalada, volumen y velocidad. Probar voz requiere una acción explícita. Revertir recupera los valores guardados; guardar no cambia el orden de las casillas.
+- Copia y PIN: guardar o restaurar una copia de todos los perfiles, cambiar el PIN y ver o crear el código de recuperación. Ver [copia y recuperación](11_copia_y_recuperacion.md).
 
 ## Estados y recuperación
 

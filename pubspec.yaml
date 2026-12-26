@@ -43,6 +43,7 @@ dependencies:
   audioplayers: ^6.7.1
   flutter_secure_storage: ^10.3.1
   flutter_tts: ^4.2.5
+  archive: ^4.0.9
 
 dev_dependencies:
   flutter_test:

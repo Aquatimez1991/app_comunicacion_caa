@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'pin_change_dialog.dart';
 import 'security_service.dart';
 
 Future<bool> requestAdminAccess(
@@ -55,22 +56,42 @@ class _AdminPinDialogState extends State<_AdminPinDialog> {
     }
   }
 
+  Future<void> _recover() async {
+    final recovered = await changeAdminPin(
+      context,
+      widget.security,
+      PinProof.recoveryCode,
+    );
+    if (recovered && mounted) Navigator.pop(context, true);
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: const Text('Acceso de adulto'),
     content: SizedBox(
       width: 360,
-      child: TextField(
-        controller: _controller,
-        obscureText: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        maxLength: 6,
-        onSubmitted: _busy ? null : (_) => _verify(),
-        decoration: InputDecoration(
-          labelText: 'PIN de administración',
-          errorText: _error,
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _controller,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            maxLength: 6,
+            onSubmitted: _busy ? null : (_) => _verify(),
+            decoration: InputDecoration(
+              labelText: 'PIN de administración',
+              errorText: _error,
+            ),
+          ),
+          TextButton(
+            onPressed: _busy ? null : _recover,
+            child: const Text('Olvidé el PIN'),
+          ),
+        ],
       ),
     ),
     actions: [

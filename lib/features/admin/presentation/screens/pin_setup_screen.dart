@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../../core/security/pin_change_dialog.dart';
 import '../../../../core/security/security_service.dart';
 import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/perfil_nino.dart';
@@ -27,6 +28,7 @@ class PinSetupScreen extends StatefulWidget {
 class _PinSetupScreenState extends State<PinSetupScreen> {
   final TextEditingController _pinController = TextEditingController();
   final TextEditingController _confirmController = TextEditingController();
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -36,10 +38,11 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   }
 
   Future<void> _guardarPin() async {
+    if (_saving) return;
     final pin = _pinController.text.trim();
     final confirm = _confirmController.text.trim();
 
-    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+    if (!SecurityService.isValidPin(pin)) {
       _mostrarError('El PIN debe tener al menos 4 dígitos numéricos.');
       return;
     }
@@ -49,8 +52,22 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
       return;
     }
 
-    // Guardar el PIN usando Keystore de forma segura
-    await widget.securityService.savePin(pin);
+    _saving = true;
+    try {
+      // Guardar el PIN usando Keystore de forma segura
+      await widget.securityService.savePin(pin);
+    } catch (_) {
+      _saving = false;
+      if (mounted) _mostrarError('No se pudo guardar el PIN. Reintenta.');
+      return;
+    }
+    String? code;
+    try {
+      code = await widget.securityService.createRecoveryCode();
+    } catch (_) {
+      // El PIN ya es válido; el código se puede crear después en Copia y PIN.
+    }
+    if (code != null && mounted) await showRecoveryCode(context, code);
 
     if (mounted) {
       if (widget.esPrimerInicio) {

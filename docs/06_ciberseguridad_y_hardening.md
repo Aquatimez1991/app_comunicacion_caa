@@ -3,6 +3,7 @@
 ## 1. Almacenamiento del PIN
 - La aplicación ya no usa contraseñas estáticas en el código fuente.
 - Utiliza `flutter_secure_storage` para guardar el PIN administrativo del padre en el **Keystore** (Android) o **Keychain** (iOS). 
+- El código de recuperación se guarda en el mismo almacenamiento que el PIN. Se genera con un generador aleatorio seguro (8 caracteres de un alfabeto de 31) y se renueva al usarlo. Ver [copia y recuperación](11_copia_y_recuperacion.md).
 - El respaldo por hardware depende de la plataforma y el dispositivo; no se ha certificado en esta revisión.
 - El flujo inicial configura el PIN tras crear el perfil. Si un arranque interrumpido deja perfiles sin PIN, SplashScreen recupera ese paso antes de la selección de perfiles.
 

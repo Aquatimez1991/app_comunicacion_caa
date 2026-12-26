@@ -52,3 +52,11 @@ La revisión del bloqueo añade `lockOnBoard` a las preferencias JSON, con valor
 La configuración de un dispositivo dedicado real y la validación de sus gestos, TalkBack y recuperación adulta requieren comprobarse en el equipo final. Ver [instrucciones y límites del bloqueo](05_seguridad_kiosk_mode.md).
 
 Prueba nativa adicional: APK instalado y actualización conservando el perfil ficticio LockQA. El emulador aislado Android 13 aceptó `dpm set-device-owner` para `CommunicatorDeviceAdminReceiver`. No se llegó a acreditar el comportamiento de Inicio/Recientes ni la vuelta adulta en Lock Task real: la inspección gráfica del emulador se bloqueó y devolvió `null root node` incluso después de reiniciarlo con otro backend gráfico. Las comprobaciones de activación/salida se acreditan en pruebas automatizadas con backend simulado, no como validación del dispositivo final. El emulador personal del usuario no se aprovisionó ni se utilizó para estos cambios.
+
+## Copia de seguridad y PIN, 25 de diciembre de 2026
+
+- Analizador sin incidencias y 53 pruebas aprobadas, 14 de ellas nuevas. Cubren la restauración en otra base de datos y otra carpeta, espacios reservados, archivos dañados o ajenos, fallo a mitad de la restauración, voz ausente, cambio y recuperación del PIN.
+- `flutter build apk --debug --no-pub`: correcto.
+- Emulador temporal Android 13, 1280×800, perfil ficticio: PIN y código, recuperación con el código, plantilla Inicio esencial, copia en Descargas (498.261 bytes, 57 casillas), borrado de datos de la aplicación, restauración y apertura del tablero con sus imágenes. También cancelar el guardado, rechazar un archivo ajeno y abrir el selector tras salir de la pantalla fijada.
+
+Pendiente: repetirlo en la tablet real con Android 11, guardar en USB o en la nube y comprobarlo en un dispositivo dedicado con bloqueo completo.

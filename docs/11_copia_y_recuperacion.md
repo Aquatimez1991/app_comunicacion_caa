@@ -1,0 +1,39 @@
+# Copia de seguridad y recuperación del PIN
+
+Todo está en **Acceso de adulto → Copia y PIN**. Funciona sin conexión.
+
+## Copia de seguridad
+
+**Guardar copia** crea un ZIP con todos los perfiles: tableros, carpetas, orden de las casillas, espacios reservados, imágenes, audios y preferencias. El adulto elige el destino con el selector de documentos de Android, sin permiso de almacenamiento.
+
+**Restaurar copia** comprueba el archivo completo, muestra qué contiene y pide confirmación. Los perfiles se **añaden**; los existentes no se modifican. Si el nombre ya existe se añade «(copia)». En un dispositivo nuevo, la opción aparece en la primera pantalla y después se crea un PIN.
+
+No se incluyen:
+
+- el PIN ni el código de recuperación;
+- la muestra del experimento de voz;
+- los tableros que ya no se alcanzan desde ningún perfil, por ejemplo tras retirar su carpeta.
+
+El ZIP **no está cifrado** y contiene nombres y vocabulario. Debe guardarse en un lugar privado y fuera del dispositivo.
+
+Si la voz elegida no existe en el dispositivo nuevo, se usa la voz en español predeterminada y se avisa. Conservar una voz ausente dejaría el comunicador sin habla.
+
+### Formato
+
+`copia.json` (`format: tuki-tuki-copia`, `version: 1`) y una carpeta `media/`. Las referencias entre tableros y casillas son índices dentro del archivo, no IDs de Isar. En `order`, `null` es un espacio reservado; al restaurar recibe un ID negativo, que Isar nunca asigna a un símbolo.
+
+Decisiones que conviene mantener:
+
+- `archive` 4.0.9 ignora el parámetro `verify`: el CRC de cada archivo se comprueba en `BackupService.read`.
+- Una copia recién creada se vuelve a leer antes de entregarla.
+- Los nombres de los archivos restaurados se generan en el dispositivo; no se usa ninguna ruta del ZIP.
+- Tableros, perfiles y preferencias se guardan en una sola transacción. Si algo falla, se borran también las imágenes ya copiadas.
+- Límite: 100 MB por copia.
+
+## PIN
+
+Al crear el PIN se muestra un **código de recuperación** (`XXXX-XXXX`). En instalaciones anteriores se crea desde Copia y PIN.
+
+- **Cambiar PIN** pide el PIN actual.
+- **Olvidé el PIN**, en el diálogo de acceso, pide el código, permite crear otro PIN y muestra un código nuevo. El usado deja de servir.
+- Sin PIN y sin código, la única salida es borrar los datos de la aplicación desde Android y restaurar una copia, si existe.

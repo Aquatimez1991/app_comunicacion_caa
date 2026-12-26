@@ -13,12 +13,16 @@ import android.os.Build
 
 class MainActivity : FlutterActivity() {
     private var voiceCapture: VoiceLabCapture? = null
+    private var backupTransfer: BackupTransfer? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voiceCapture = VoiceLabCapture(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/voice_lab")
             .setMethodCallHandler { call, result -> voiceCapture!!.handle(call, result) }
+        backupTransfer = BackupTransfer(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/backup")
+            .setMethodCallHandler { call, result -> backupTransfer!!.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/board_lock")
             .setMethodCallHandler { call, result ->
                 try {
@@ -63,12 +67,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() { voiceCapture?.stop(true); super.onPause() }
-    override fun onDestroy() { voiceCapture?.dispose(); super.onDestroy() }
+    override fun onDestroy() { voiceCapture?.dispose(); backupTransfer?.dispose(); super.onDestroy() }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == VoiceLabCapture.EXPORT_REQUEST) {
             voiceCapture?.exportResult(resultCode, data)
+        }
+        if (requestCode == BackupTransfer.EXPORT_REQUEST || requestCode == BackupTransfer.IMPORT_REQUEST) {
+            backupTransfer?.result(requestCode, resultCode, data)
         }
     }
 

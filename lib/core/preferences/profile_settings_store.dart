@@ -70,4 +70,17 @@ class ProfileSettingsStore {
     _pending = operation.catchError((Object _) {});
     return operation;
   }
+
+  /// Descarta las preferencias de un perfil que no llegó a crearse.
+  Future<void> delete(int profileId) {
+    final operation = _pending.then((_) async {
+      final file = await _file(profileId);
+      for (final path in [file.path, '${file.path}.bak', '${file.path}.tmp']) {
+        final candidate = File(path);
+        if (await candidate.exists()) await candidate.delete();
+      }
+    });
+    _pending = operation.catchError((Object _) {});
+    return operation;
+  }
 }
