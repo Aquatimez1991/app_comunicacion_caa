@@ -8,11 +8,17 @@ import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 
 class MainActivity : FlutterActivity() {
+    private var voiceCapture: VoiceLabCapture? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voiceCapture = VoiceLabCapture(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/voice_lab")
+            .setMethodCallHandler { call, result -> voiceCapture!!.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/board_lock")
             .setMethodCallHandler { call, result ->
                 try {
@@ -47,6 +53,23 @@ class MainActivity : FlutterActivity() {
                     result.error("BOARD_LOCK_ERROR", error.message, null)
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == VoiceLabCapture.PERMISSION_REQUEST) {
+            voiceCapture?.permissionResult(grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        }
+    }
+
+    override fun onPause() { voiceCapture?.stop(true); super.onPause() }
+    override fun onDestroy() { voiceCapture?.dispose(); super.onDestroy() }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VoiceLabCapture.EXPORT_REQUEST) {
+            voiceCapture?.exportResult(resultCode, data)
+        }
     }
 
     private fun lockMode(): Int =

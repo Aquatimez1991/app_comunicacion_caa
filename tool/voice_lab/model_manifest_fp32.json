@@ -1,0 +1,65 @@
+{
+  "repository": "KevinAHM/pocket-tts-onnx",
+  "revision": "58a6d00cf13d239b6748cb0769f35c580a8f606c",
+  "language": "spanish",
+  "precision": "fp32",
+  "model_license": "CC-BY-4.0",
+  "wrapper_license": "Apache-2.0 (declarado por el autor)",
+  "source": "https://huggingface.co/KevinAHM/pocket-tts-onnx",
+  "files": [
+    {
+      "path": "onnx/spanish/bos_before_voice.npy",
+      "local_path": "models/spanish/bos_before_voice.npy",
+      "bytes": 4224,
+      "sha256": "2c77a716ac206316d6656bdb4cf09e8a2fc9fa7a7f6cde4cceadc3fd7bb1d2a1"
+    },
+    {
+      "path": "onnx/spanish/bundle.json",
+      "local_path": "models/spanish/bundle.json",
+      "bytes": 24365,
+      "sha256": "c9f18b5fc326c2a99f645588b79ef27ef3c9c6c3066f8df73bccb7f7c1f855b3"
+    },
+    {
+      "path": "onnx/spanish/flow_lm_flow.onnx",
+      "local_path": "models/spanish/flow_lm_flow.onnx",
+      "bytes": 39097095,
+      "sha256": "2f6300c6a07ee637213c142505ade9af5b257035fef0dd2561bcdbb022d68842"
+    },
+    {
+      "path": "onnx/spanish/flow_lm_main.onnx",
+      "local_path": "models/spanish/flow_lm_main.onnx",
+      "bytes": 302742149,
+      "sha256": "45c1a49d6c8b6ef89a90bcc3c7e0070e5c0249f56650b9e7241f7867f6336083"
+    },
+    {
+      "path": "onnx/spanish/mimi_decoder.onnx",
+      "local_path": "models/spanish/mimi_decoder.onnx",
+      "bytes": 41471926,
+      "sha256": "ee9684cd12e6bf6b466515da47742e6016335a20ad5cb57e2946bbf4ff669ec2"
+    },
+    {
+      "path": "onnx/spanish/mimi_encoder.onnx",
+      "local_path": "models/spanish/mimi_encoder.onnx",
+      "bytes": 39768446,
+      "sha256": "6702fb117c58ff1f486f0b5153cafa41bca3811f08c560cc857ba445dd98a614"
+    },
+    {
+      "path": "onnx/spanish/text_conditioner.onnx",
+      "local_path": "models/spanish/text_conditioner.onnx",
+      "bytes": 16388344,
+      "sha256": "836ad5231fffe6d8fd23c8340d6d91676f466cd35057afd06b7db6ab69baae11"
+    },
+    {
+      "path": "onnx/spanish/tokenizer.model",
+      "local_path": "models/spanish/tokenizer.model",
+      "bytes": 60895,
+      "sha256": "aac2b96478e3e3068712bd5c45dc196f84b7341ea72587c33a2094957f0c1b0c"
+    },
+    {
+      "path": "pocket_tts_onnx.py",
+      "local_path": "vendor/pocket_tts_onnx.py",
+      "bytes": 28816,
+      "sha256": "4381a4396ba08b2626a25a87001e3c51dbacd136e1022d2d40a8cefb14b44be0"
+    }
+  ]
+}

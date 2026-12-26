@@ -6,6 +6,8 @@ import '../../../../core/preferences/profile_settings_store.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../../communicator/presentation/widgets/boton_pictograma.dart';
 import 'board_lock_preference.dart';
+import '../../../voice_lab/voice_sample_service.dart';
+import '../../../voice_lab/voice_sample_screen.dart';
 
 class ProfilePreferencesPanel extends StatefulWidget {
   final PerfilNino profile;
@@ -153,6 +155,25 @@ class _ProfilePreferencesPanelState extends State<ProfilePreferencesPanel> {
                 ),
         ),
         const SizedBox(height: 16),
+        if (voiceLabEnabled) ...[
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.science_outlined),
+            title: const Text('Prueba experimental de voz'),
+            subtitle: const Text(
+              'Condiciones, autorización del padre y grabación local.',
+            ),
+            onTap: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          VoiceSampleScreen(profileId: widget.profile.id),
+                    ),
+                  ),
+          ),
+          const SizedBox(height: 16),
+        ],
         DropdownButtonFormField<CommunicationMode>(
           key: ValueKey(settings.mode),
           initialValue: settings.mode,
