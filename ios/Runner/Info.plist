@@ -22,6 +22,10 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Para tomar la foto de un pictograma del tablero.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Para elegir la foto de un pictograma del tablero.</string>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>UILaunchStoryboardName</key>

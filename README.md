@@ -15,6 +15,7 @@ Comunicador pictográfico Flutter para Android, con perfiles locales, frases y t
 5. En Preferencias se ajustan comunicación directa/frases, lectura al añadir, texto, movimiento, columnas por formato y voz del dispositivo.
 6. En Acceso de adulto → Preferencias se puede activar o desactivar Bloquear salida a otras aplicaciones para cada niño. Guardar y volver al tablero aplica la opción. El bloqueo completo requiere un dispositivo dedicado administrado; la fijación personal se puede abandonar desde Android. Ver [configuración del bloqueo](docs/05_seguridad_kiosk_mode.md).
 7. En Acceso de adulto → Copia y PIN se guarda una copia de todos los perfiles en un archivo ZIP, se restaura, se cambia el PIN y se consulta el código de recuperación. En un dispositivo nuevo, **Restaurar una copia** aparece en la primera pantalla. Ver [copia de seguridad y PIN](docs/11_copia_y_recuperacion.md).
+8. En Acceso de adulto → Tablero, cada pictograma admite una foto propia y la voz grabada de un familiar. Ver [fotos y voces](docs/12_fotos_y_voces.md).
 
 La plantilla cotidiana incluye necesidades, conversación, comida y bebida, personas, cómo me siento, cuerpo, higiene, lugares, actividades, acciones, preguntas, tiempo y lugar, describir, objetos, transporte y animales. Es un punto de partida; la selección de contenido y su comprensión requieren revisión individual.
 

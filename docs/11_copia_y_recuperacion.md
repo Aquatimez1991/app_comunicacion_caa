@@ -4,7 +4,7 @@ Todo está en **Acceso de adulto → Copia y PIN**. Funciona sin conexión.
 
 ## Copia de seguridad
 
-**Guardar copia** crea un ZIP con todos los perfiles: tableros, carpetas, orden de las casillas, espacios reservados, imágenes, audios y preferencias. El adulto elige el destino con el selector de documentos de Android, sin permiso de almacenamiento.
+**Guardar copia** crea un ZIP con todos los perfiles: tableros, carpetas, orden de las casillas, espacios reservados, imágenes, [fotos y voces grabadas](12_fotos_y_voces.md) y preferencias. El adulto elige el destino con el selector de documentos de Android, sin permiso de almacenamiento.
 
 **Restaurar copia** comprueba el archivo completo, muestra qué contiene y pide confirmación. Los perfiles se **añaden**; los existentes no se modifican. Si el nombre ya existe se añade «(copia)». En un dispositivo nuevo, la opción aparece en la primera pantalla y después se crea un PIN.
 
@@ -14,7 +14,7 @@ No se incluyen:
 - la muestra del experimento de voz;
 - los tableros que ya no se alcanzan desde ningún perfil, por ejemplo tras retirar su carpeta.
 
-El ZIP **no está cifrado** y contiene nombres y vocabulario. Debe guardarse en un lugar privado y fuera del dispositivo.
+El ZIP **no está cifrado** y contiene nombres, vocabulario, fotos y voces. Debe guardarse en un lugar privado y fuera del dispositivo.
 
 Si la voz elegida no existe en el dispositivo nuevo, se usa la voz en español predeterminada y se avisa. Conservar una voz ausente dejaría el comunicador sin habla.
 

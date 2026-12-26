@@ -5,6 +5,7 @@ import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/perfil_nino.dart';
 import '../../../../core/preferences/profile_settings.dart';
 import '../../../../core/preferences/profile_settings_store.dart';
+import '../../../../shared/models/family_voice.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../../../shared/models/tablero.dart';
 import 'board_order.dart';
@@ -65,15 +66,21 @@ class ComunicadorController extends ChangeNotifier {
       _settings = settings;
       _allowed = boards.map((b) => b.id).toSet();
       _known.clear();
+      final current = <int, Pictograma>{};
       for (final board in boards) {
         final words = await repository.obtenerPictogramasPorTablero(board.id);
         if (_disposed || token != _request) return;
         for (final word in words) {
           if (word.abreTableroDestino.value == null) {
             _known.putIfAbsent(word.texto.toLowerCase(), () => word);
+            current[word.id] = word;
           }
         }
       }
+      // Un adulto pudo cambiar la foto o la voz de una palabra ya elegida.
+      Pictograma refresh(Pictograma p) => current[p.id] ?? p;
+      _phrase.setAll(0, _phrase.map(refresh).toList());
+      _undo = _undo?.map(refresh).toList();
       unawaited(
         audio.setConfig(
           profile,
@@ -158,14 +165,15 @@ class ComunicadorController extends ChangeNotifier {
     _emit();
     if (_settings.mode == CommunicationMode.direct || _settings.echoWords) {
       await audio.playAudioFisico(
-        picture.rutaAudioLocal,
+        picture.familyVoice ?? '',
         textoTTS: picture.texto,
       );
     }
   }
 
-  Future<void> speak() =>
-      audio.reproducirOracion(_phrase.map((p) => p.texto).toList());
+  Future<void> speak() => audio.reproducirOracion([
+    for (final p in _phrase) (text: p.texto, recording: p.familyVoice),
+  ]);
   void removeLast() {
     if (_phrase.isEmpty) return;
     _undo = null;
@@ -192,7 +200,11 @@ class ComunicadorController extends ChangeNotifier {
   Future<void> quick(String message) async {
     _quickMessage = message;
     _emit();
-    await audio.playAudioFisico('', textoTTS: message);
+    // El apoyo rápido usa la misma voz que esa palabra en el tablero.
+    await audio.playAudioFisico(
+      knownSupport(message)?.familyVoice ?? '',
+      textoTTS: message,
+    );
   }
 
   Future<void> toggleRest() async {

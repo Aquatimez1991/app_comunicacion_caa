@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup><exclude domain="file" path="voice_lab/" /></cloud-backup>
+    <cloud-backup>
+        <exclude domain="file" path="voice_lab/" />
+        <!-- Fotos y voces de la familia: solo viajan en la copia que guarda el adulto. -->
+        <exclude domain="root" path="app_flutter/custom_media/" />
+        <exclude domain="root" path="app_flutter/restored_media/" />
+    </cloud-backup>
     <device-transfer><exclude domain="file" path="voice_lab/" /></device-transfer>
 </data-extraction-rules>

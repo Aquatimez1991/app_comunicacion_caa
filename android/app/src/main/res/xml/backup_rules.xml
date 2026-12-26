@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="file" path="voice_lab/" />
+    <!-- Fotos y voces de la familia: solo viajan en la copia que guarda el adulto. -->
+    <exclude domain="root" path="app_flutter/custom_media/" />
+    <exclude domain="root" path="app_flutter/restored_media/" />
 </full-backup-content>

@@ -22,4 +22,4 @@ El script tool/prepare_pictograms.dart prepara el paquete en desarrollo; respeta
 
 ## Voz
 
-Los pictogramas incluidos no equivalen a disponer de voz offline. La aplicación usa TTS con una voz seleccionada del dispositivo. Si no puede configurarse el idioma o falla la locución, conserva el mensaje y muestra una recuperación. No cambia de voz silenciosamente. La existencia de voces y su uso en modo avión requieren comprobar el motor real.
+Los pictogramas incluidos no equivalen a disponer de voz offline. La aplicación usa TTS con una voz seleccionada del dispositivo. Si no puede configurarse el idioma o falla la locución, conserva el mensaje y muestra una recuperación. No cambia de voz silenciosamente. Un pictograma puede tener además una [voz grabada por la familia](12_fotos_y_voces.md). La existencia de voces y su uso en modo avión requieren comprobar el motor real.

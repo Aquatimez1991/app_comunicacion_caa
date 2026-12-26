@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/perfil_nino.dart';
+import '../../../../core/media/custom_media.dart';
+import '../../../../core/media/photo_picker.dart';
+import '../../../../shared/models/family_voice.dart';
 import '../../../../shared/models/tablero.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../../arasaac_integration/data/arasaac_service.dart';
@@ -12,14 +16,18 @@ class PictogramEditorScreen extends StatefulWidget {
   final List<Tablero> boards;
   final Tablero initialBoard;
   final Pictograma? picture;
-  const PictogramEditorScreen({
+  final PhotoPicker photos;
+  final CustomMedia media;
+  PictogramEditorScreen({
     super.key,
     required this.repository,
     required this.profile,
     required this.boards,
     required this.initialBoard,
     this.picture,
-  });
+    this.photos = const DevicePhotoPicker(),
+    CustomMedia? media,
+  }) : media = media ?? CustomMedia(repository);
   @override
   State<PictogramEditorScreen> createState() => _PictogramEditorScreenState();
 }
@@ -30,6 +38,9 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
   final _service = ArasaacService();
   List<ArasaacResult> _results = [];
   ArasaacResult? _selected;
+
+  /// Foto elegida, y la que quedó pendiente si Android cerró la app.
+  Uint8List? _photo, _recovered;
   late int _parent;
   late bool _folder;
   late String _color;
@@ -42,6 +53,43 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
     _parent = widget.initialBoard.id;
     _folder = widget.picture?.abreTableroDestino.value != null;
     _color = widget.picture?.colorFondoHex ?? '#FFFFFF';
+    _recover();
+  }
+
+  Future<void> _recover() async {
+    try {
+      final photo = await widget.photos.recover();
+      if (mounted) setState(() => _recovered = photo);
+    } catch (_) {
+      // Solo es una ayuda: siempre se puede tomar otra foto.
+    }
+  }
+
+  void _usePhoto(Uint8List photo) => setState(() {
+    _photo = photo;
+    _recovered = null;
+    _selected = null;
+  });
+
+  Future<void> _pick({required bool camera}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final photo = await widget.photos.pick(camera: camera);
+      if (mounted && photo != null) _usePhoto(photo);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = camera
+              ? 'No se pudo usar la cámara. Prueba a elegir una foto guardada.'
+              : 'No se pudo abrir esa foto. Prueba con otra.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -82,14 +130,19 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
 
   Future<void> _save() async {
     final text = _text.text.trim();
-    if (text.isEmpty || (_selected == null && widget.picture == null)) {
-      setState(() => _error = 'Escribe el mensaje y elige su símbolo.');
+    final previous = widget.picture?.rutaImagenLocal;
+    if (text.isEmpty ||
+        (_photo == null && _selected == null && previous == null)) {
+      setState(
+        () => _error = 'Escribe el mensaje y elige su símbolo o una foto.',
+      );
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
     });
+    String? savedPhoto;
     try {
       final allowed = await widget.repository.obtenerTablerosDelPerfil(
         widget.profile,
@@ -97,18 +150,24 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
       if (!allowed.any((b) => b.id == _parent)) {
         throw StateError('Destino no disponible');
       }
-      final path = _selected == null
-          ? widget.picture!.rutaImagenLocal
+      final path = _photo != null
+          ? savedPhoto = await widget.media.savePhoto(_photo!)
+          : _selected == null
+          ? previous
           : await _service.descargarMultimedia(_selected!.id, text, false);
       if (path == null) throw StateError('Descarga no disponible');
       final parent = allowed.firstWhere((b) => b.id == _parent);
       final siblings = await widget.repository.obtenerPictogramasPorTablero(
         _parent,
       );
+      // Isar lee estos enlaces al consultarlos y no lo permite dentro de la
+      // transacción.
+      final originalParent =
+          widget.picture?.tableroPadre.value?.id ?? widget.initialBoard.id;
+      final createsBoard =
+          _folder && widget.picture?.abreTableroDestino.value == null;
       await widget.repository.isar.writeTxn(() async {
         final picture = widget.picture ?? Pictograma();
-        final originalParent =
-            picture.tableroPadre.value?.id ?? widget.initialBoard.id;
         picture.texto = text;
         picture.rutaImagenLocal = path;
         if (widget.picture == null) picture.rutaAudioLocal = '';
@@ -124,7 +183,7 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
         await widget.repository.isar.pictogramas.put(picture);
         picture.tableroPadre.value = parent;
         await picture.tableroPadre.save();
-        if (_folder && picture.abreTableroDestino.value == null) {
+        if (createsBoard) {
           final board = Tablero()
             ..nombre = text
             ..cantidadColumnas = parent.cantidadColumnas;
@@ -133,8 +192,13 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
           await picture.abreTableroDestino.save();
         }
       });
+      if (previous != null && previous != path) {
+        await widget.media.deleteUnused([previous]);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
+      if (previous != null) widget.picture!.rutaImagenLocal = previous;
+      if (savedPhoto != null) await widget.media.deleteUnused([savedPhoto]);
       if (mounted) {
         setState(
           () => _error = 'No se pudo guardar. Revisa el recurso y reintenta.',
@@ -143,6 +207,35 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _preview() {
+    const missing = Icon(Icons.image_not_supported_outlined);
+    if (_photo case final photo?) {
+      return Image.memory(
+        photo,
+        fit: BoxFit.contain,
+        semanticLabel: 'Foto que se guardará',
+      );
+    }
+    if (_selected case final symbol?) {
+      return Image.network(
+        symbol.imageUrl,
+        fit: BoxFit.contain,
+        semanticLabel: 'Símbolo que se guardará',
+        errorBuilder: (_, _, _) =>
+            const Text('No se pudo mostrar la vista previa.'),
+      );
+    }
+    final path = widget.picture!.rutaImagenLocal;
+    return path.isEmpty
+        ? missing
+        : Image.file(
+            File(path),
+            fit: BoxFit.contain,
+            semanticLabel: 'Imagen actual',
+            errorBuilder: (_, _, _) => missing,
+          );
   }
 
   @override
@@ -160,8 +253,12 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
           children: [
             TextField(
               controller: _text,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Mensaje y etiqueta',
+                helperText: widget.picture?.familyVoice == null
+                    ? null
+                    : 'Tiene una voz grabada. Si cambias el mensaje, grábala de nuevo.',
+                helperMaxLines: 3,
               ),
             ),
             const SizedBox(height: 16),
@@ -231,6 +328,41 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
                   : (v) => setState(() => _folder = v),
             ),
             const Divider(height: 32),
+            Text('Imagen', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_photo != null ||
+                    _selected != null ||
+                    widget.picture != null)
+                  SizedBox(width: 160, height: 160, child: _preview()),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(camera: true),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Tomar foto'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(camera: false),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: const Text('Elegir foto'),
+                ),
+                if (_recovered case final photo?)
+                  FilledButton.tonalIcon(
+                    onPressed: _busy ? null : () => _usePhoto(photo),
+                    icon: const Icon(Icons.restore),
+                    label: const Text('Usar la foto que quedó sin guardar'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Un objeto de cerca y con fondo sencillo se reconoce mejor. '
+              'La foto se guarda en la aplicación sin la ubicación.',
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _search,
               decoration: const InputDecoration(
@@ -251,28 +383,6 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
                 child: Semantics(liveRegion: true, child: Text(_error!)),
               ),
             const SizedBox(height: 16),
-            if (_selected != null || widget.picture != null) ...[
-              const Text('Símbolo que se guardará'),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 160,
-                child: _selected != null
-                    ? Image.network(
-                        _selected!.imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Text('No se pudo mostrar la vista previa.'),
-                      )
-                    : widget.picture!.rutaImagenLocal.isNotEmpty
-                    ? Image.file(
-                        File(widget.picture!.rutaImagenLocal),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) =>
-                            const Icon(Icons.image_not_supported_outlined),
-                      )
-                    : const Icon(Icons.image_not_supported_outlined),
-              ),
-            ],
             if (_results.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
@@ -290,7 +400,10 @@ class _PictogramEditorScreenState extends State<PictogramEditorScreen> {
                           child: OutlinedButton(
                             onPressed: _busy
                                 ? null
-                                : () => setState(() => _selected = result),
+                                : () => setState(() {
+                                    _selected = result;
+                                    _photo = null;
+                                  }),
                             style: OutlinedButton.styleFrom(
                               backgroundColor: _selected?.id == result.id
                                   ? const Color(0xFFE8EFE6)

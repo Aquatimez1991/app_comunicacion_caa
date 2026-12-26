@@ -13,7 +13,7 @@
 
 ## 3. Sandboxing y Permisos (Mínimo Privilegio)
 - El `AndroidManifest.xml` fue limpiado exhaustivamente.
-- El manifiesto fuente solicita `INTERNET` para ARASAAC. También declara visibilidad de servicios TTS, que no es un permiso de grabación. El manifiesto final incluye declaraciones de dependencias; debe inspeccionarse al distribuir.
+- El manifiesto fuente solicita `INTERNET` para ARASAAC y `RECORD_AUDIO`, que solo se pide al grabar una voz. Las [fotos](12_fotos_y_voces.md) no requieren permisos. También declara visibilidad de servicios TTS, que no es un permiso de grabación. El manifiesto final incluye declaraciones de dependencias; debe inspeccionarse al distribuir.
 - Al guardar en el `getApplicationDocumentsDirectory()`, aprovechamos el Sandbox del SO, lo que significa que no se requiere autorización externa para leer/escribir.
 
 ## 4. Ofuscación de Código Nativo (ProGuard)

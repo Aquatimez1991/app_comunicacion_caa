@@ -14,6 +14,7 @@ import android.os.Build
 class MainActivity : FlutterActivity() {
     private var voiceCapture: VoiceLabCapture? = null
     private var backupTransfer: BackupTransfer? = null
+    private var familyVoice: FamilyVoiceRecorder? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -23,6 +24,9 @@ class MainActivity : FlutterActivity() {
         backupTransfer = BackupTransfer(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/backup")
             .setMethodCallHandler { call, result -> backupTransfer!!.handle(call, result) }
+        familyVoice = FamilyVoiceRecorder(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/family_voice")
+            .setMethodCallHandler { call, result -> familyVoice!!.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tuki_tuki/board_lock")
             .setMethodCallHandler { call, result ->
                 try {
@@ -61,13 +65,13 @@ class MainActivity : FlutterActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == VoiceLabCapture.PERMISSION_REQUEST) {
-            voiceCapture?.permissionResult(grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
-        }
+        val granted = grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (requestCode == VoiceLabCapture.PERMISSION_REQUEST) voiceCapture?.permissionResult(granted)
+        if (requestCode == FamilyVoiceRecorder.PERMISSION_REQUEST) familyVoice?.permissionResult(granted)
     }
 
-    override fun onPause() { voiceCapture?.stop(true); super.onPause() }
-    override fun onDestroy() { voiceCapture?.dispose(); backupTransfer?.dispose(); super.onDestroy() }
+    override fun onPause() { voiceCapture?.stop(true); familyVoice?.interrupt(); super.onPause() }
+    override fun onDestroy() { voiceCapture?.dispose(); backupTransfer?.dispose(); familyVoice?.dispose(); super.onDestroy() }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)

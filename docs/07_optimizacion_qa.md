@@ -60,3 +60,14 @@ Prueba nativa adicional: APK instalado y actualización conservando el perfil fi
 - Emulador temporal Android 13, 1280×800, perfil ficticio: PIN y código, recuperación con el código, plantilla Inicio esencial, copia en Descargas (498.261 bytes, 57 casillas), borrado de datos de la aplicación, restauración y apertura del tablero con sus imágenes. También cancelar el guardado, rechazar un archivo ajeno y abrir el selector tras salir de la pantalla fijada.
 
 Pendiente: repetirlo en la tablet real con Android 11, guardar en USB o en la nube y comprobarlo en un dispositivo dedicado con bloqueo completo.
+
+## Fotos propias y voz familiar, 25 de diciembre de 2026
+
+Fallo anterior corregido: desde el rediseño, **Editar** un pictograma existente y **crear una carpeta** terminaban siempre en «No se pudo guardar». El editor leía un enlace de Isar dentro de la transacción. No había ninguna prueba que guardara desde esa pantalla; ahora la hay.
+
+- Analizador sin incidencias y 71 pruebas aprobadas, 18 de ellas nuevas. Cubren la eliminación de la ubicación, el giro de la foto, frases con grabaciones y voz del dispositivo, detener a mitad, archivo dañado, dispositivo sin voz, locuciones antiguas que no deben sonar, borrado de archivos sustituidos, copia y restauración, editor y diálogo de grabación.
+- Emulador temporal Android 13, 1280×800, perfil ficticio: foto con la cámara; foto de la galería con GPS, guardada derecha y sin metadatos; permiso de micrófono denegado y concedido; tope de 10 segundos; escuchar, sustituir y detener una grabación; frase «Quiero» + grabación, con 25 ms entre ambas.
+- Cierre forzado de la aplicación con la cámara abierta: la foto se recuperó al volver al editor. El original que deja la cámara en la caché se borra al recuperarla.
+- Copia guardada en Descargas, borrado de datos y restauración: la foto y la voz volvieron, y la grabación sonó en el tablero. Al retirar el pictograma se borraron sus dos archivos y ninguno más.
+
+El micrófono del emulador graba silencio y no se usó altavoz: quedan sin comprobar la calidad y el volumen de la grabación frente a la voz del dispositivo. Hay que escucharlo en la tablet real.

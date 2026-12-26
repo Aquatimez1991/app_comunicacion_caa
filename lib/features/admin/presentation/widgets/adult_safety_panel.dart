@@ -129,8 +129,9 @@ class _AdultSafetyPanelState extends State<AdultSafetyPanel> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Guárdalo fuera de este dispositivo y en un lugar privado: contiene los nombres y el '
-          'vocabulario, sin contraseña. No incluye el PIN ni grabaciones de prueba de voz.',
+          'Guárdalo fuera de este dispositivo y en un lugar privado: contiene los nombres, el '
+          'vocabulario, tus fotos y las voces grabadas, sin contraseña. No incluye el PIN ni la '
+          'muestra de la prueba de voz.',
         ),
         const SizedBox(height: 16),
         Wrap(

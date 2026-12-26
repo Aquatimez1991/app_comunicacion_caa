@@ -1,11 +1,14 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import '../../shared/models/family_voice.dart';
 import '../database/models/perfil_nino.dart';
 
 enum PlaybackStatus { idle, playing, error }
+
+/// Parte de un mensaje. Con [recording] suena esa voz; si no, se sintetiza.
+typedef Utterance = ({String text, String? recording});
 
 abstract class SpeechBackend {
   Future<void> get ready;
@@ -17,7 +20,10 @@ abstract class SpeechBackend {
     double volume = 1,
     double rate = .5,
   });
-  Future<void> speak(String text, String audioPath);
+  Future<void> speak(String text);
+
+  /// Termina al acabar el archivo o al detenerlo.
+  Future<void> playFile(String path);
   Future<List<Map<String, String>>> voices();
 }
 
@@ -26,6 +32,8 @@ class _NativeSpeechBackend implements SpeechBackend {
   final _player = AudioPlayer();
   late final Future<void> _ready = _initialize();
   Future<void> _initialize() async {
+    // Los archivos son locales y breves: no esperar 30 s a uno dañado.
+    AudioPlayer.preparationTimeout = const Duration(seconds: 5);
     await _tts.setSpeechRate(0.5);
     await _tts.setVolume(1);
     await _tts.awaitSpeakCompletion(true);
@@ -46,6 +54,8 @@ class _NativeSpeechBackend implements SpeechBackend {
     double volume = 1,
     double rate = .5,
   }) async {
+    // Antes que la voz sintética: las grabaciones no dependen de ella.
+    await _player.setVolume(volume);
     final language = await _tts.setLanguage(locale ?? 'es-ES');
     if (language != 1) throw StateError('Idioma de voz no disponible');
     await _tts.setPitch(pitch);
@@ -58,17 +68,19 @@ class _NativeSpeechBackend implements SpeechBackend {
   }
 
   @override
-  Future<void> speak(String text, String audioPath) async {
-    if (text.isNotEmpty) {
-      final result = await _tts.speak(text);
-      if (result != 1) throw StateError('Motor de voz no disponible');
-    } else if (audioPath.isNotEmpty && await File(audioPath).exists()) {
-      final completed = _player.onPlayerComplete.first;
-      await _player.play(DeviceFileSource(audioPath));
-      await completed;
-    } else {
-      throw StateError('No hay voz ni archivo disponible');
-    }
+  Future<void> speak(String text) async {
+    final result = await _tts.speak(text);
+    if (result != 1) throw StateError('Motor de voz no disponible');
+  }
+
+  @override
+  Future<void> playFile(String path) async {
+    final finished = _player.onPlayerStateChanged.firstWhere(
+      (s) => s == PlayerState.completed || s == PlayerState.stopped,
+    );
+    await _player.play(DeviceFileSource(path));
+    // Un archivo que se corta no debe dejar el resto del mensaje sin decir.
+    await finished.timeout(maxFamilyVoice + const Duration(seconds: 5));
   }
 
   @override
@@ -157,26 +169,64 @@ class AudioService extends ChangeNotifier {
   }
 
   Future<List<Map<String, String>>> availableVoices() => _backend.voices();
+
+  /// Reproduce la grabación de [path] si existe; si no, dice [textoTTS].
   Future<void> playAudioFisico(String path, {String? textoTTS}) =>
-      _speak(textoTTS ?? '', path);
-  Future<void> reproducirOracion(List<String> palabras) async {
-    if (palabras.isNotEmpty) await _speak(palabras.join(' '), '');
+      _speak([(text: textoTTS ?? '', recording: path.isEmpty ? null : path)]);
+  Future<void> reproducirOracion(List<Utterance> partes) async {
+    if (partes.isNotEmpty) await _speak(partes);
   }
 
-  Future<void> _speak(String text, String path) async {
+  /// Une las palabras sintetizadas seguidas para conservar su entonación.
+  static List<Utterance> _merge(List<Utterance> parts) {
+    final result = <Utterance>[];
+    for (final part in parts) {
+      if (part.recording == null &&
+          result.isNotEmpty &&
+          result.last.recording == null) {
+        final previous = result.removeLast();
+        result.add((text: '${previous.text} ${part.text}', recording: null));
+      } else {
+        result.add(part);
+      }
+    }
+    return result;
+  }
+
+  Future<void> _playAll(List<Utterance> parts, int token) async {
+    for (final part in parts) {
+      if (token != _generation) return;
+      if (part.recording case final recording?) {
+        try {
+          await _backend.playFile(recording);
+          continue;
+        } catch (_) {
+          if (token != _generation) return;
+          // Omitir una palabra cambiaría el mensaje: se dice con la otra voz.
+          if (!_configured || part.text.isEmpty) rethrow;
+        }
+      }
+      await _backend.speak(part.text);
+    }
+  }
+
+  Future<void> _speak(List<Utterance> message) async {
+    final parts = _merge(message);
+    final synthesized = parts.any((p) => p.recording == null);
     final token = ++_generation;
     await _enqueue(() async {
       try {
-        await _backend.ready;
-        if (!_configured) throw StateError('Configura una voz disponible');
+        if (synthesized) {
+          await _backend.ready;
+          if (!_configured) throw StateError('Configura una voz disponible');
+        }
         if (token != _generation) return;
         await _backend.stop();
         if (token != _generation) return;
         _update(PlaybackStatus.playing);
         // La cola queda disponible para interrumpir durante la locución.
         unawaited(
-          _backend
-              .speak(text, path)
+          _playAll(parts, token)
               .then((_) {
                 if (token == _generation) _update(PlaybackStatus.idle);
               })

@@ -2,12 +2,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../../core/database/isar_repository.dart';
 import '../../../../core/database/models/perfil_nino.dart';
+import '../../../../core/media/custom_media.dart';
 import '../../../../core/preferences/profile_settings_store.dart';
 import '../../../../core/security/security_service.dart';
+import '../../../../shared/models/family_voice.dart';
 import '../../../../shared/models/tablero.dart';
 import '../../../../shared/models/pictograma.dart';
 import '../../../communicator/application/board_order.dart';
 import '../../../communicator/presentation/screens/comunicador_screen.dart';
+import '../../../family_voice/family_voice_dialog.dart';
 import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
 import '../../../backup/application/backup_service.dart';
 import '../../../board_templates/presentation/template_library.dart';
@@ -36,6 +39,7 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
   int? _selectedBoard;
   bool _loading = true, _busy = false;
   String? _error;
+  late final _media = CustomMedia(widget.isarRepository);
   @override
   void initState() {
     super.initState();
@@ -105,6 +109,19 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
     if (changed == true) await _reload();
   }
 
+  Future<void> _voice(Pictograma picture) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => FamilyVoiceDialog(
+        text: picture.texto,
+        current: picture.familyVoice,
+        onSave: (take) => _media.setVoice(picture, take),
+      ),
+    );
+    if (changed == true) await _reload();
+  }
+
   Future<void> _delete(Pictograma picture) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -112,7 +129,8 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
         title: Text('Retirar ${picture.texto}'),
         content: const Text(
           'Su espacio quedará reservado para no desplazar las demás casillas. '
-          'Si abre una carpeta, sus recursos se conservan.',
+          'Si abre una carpeta, sus recursos se conservan. '
+          'Si tiene una foto tuya o una voz grabada, se borrarán.',
         ),
         actions: [
           TextButton(
@@ -130,6 +148,10 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
     setState(() => _busy = true);
     try {
       await widget.isarRepository.eliminarPictograma(picture.id);
+      await _media.deleteUnused([
+        picture.rutaImagenLocal,
+        picture.rutaAudioLocal,
+      ]);
       await _reload();
     } catch (_) {
       if (mounted) setState(() => _error = 'No se pudo retirar el pictograma.');
@@ -290,6 +312,20 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                           icon: const Icon(Icons.edit_outlined),
                           label: const Text('Editar'),
                         ),
+                        if (picture.abreTableroDestino.value == null)
+                          TextButton.icon(
+                            onPressed: _busy ? null : () => _voice(picture),
+                            icon: Icon(
+                              picture.familyVoice == null
+                                  ? Icons.mic_none
+                                  : Icons.mic,
+                            ),
+                            label: Text(
+                              picture.familyVoice == null
+                                  ? 'Grabar voz'
+                                  : 'Voz grabada',
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Mover ${picture.texto} antes',
                           onPressed: _busy || index == 0

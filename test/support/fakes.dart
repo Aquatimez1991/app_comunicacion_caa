@@ -34,8 +34,16 @@ class FakeSpeech extends SpeechBackend {
   }
 
   @override
-  Future<void> speak(String text, String audioPath) {
-    spoken.add(text);
+  Future<void> speak(String text) => _utter(text);
+
+  final Set<String> brokenFiles = {};
+  @override
+  Future<void> playFile(String path) => brokenFiles.contains(path)
+      ? Future.error(StateError('Archivo dañado'))
+      : _utter('▶ $path');
+
+  Future<void> _utter(String entry) {
+    spoken.add(entry);
     final completion = Completer<void>();
     completions.add(completion);
     return completion.future;
