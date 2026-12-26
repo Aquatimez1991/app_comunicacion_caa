@@ -6,15 +6,22 @@ import '../../../../core/security/admin_gate.dart';
 import '../../../communicator/presentation/screens/comunicador_screen.dart';
 import '../../../admin/presentation/screens/administrador_screen.dart';
 import '../../../admin/presentation/screens/pin_setup_screen.dart';
+import '../../../backup/application/backup_service.dart';
+import '../../../backup/data/backup_files.dart';
+import '../../../backup/presentation/restore_flow.dart';
 import 'onboarding_screen.dart';
 
 class SeleccionPerfilScreen extends StatefulWidget {
   final IsarRepository isarRepository;
   final SecurityService securityService;
+  final BackupService? backup;
+  final BackupFiles files;
   const SeleccionPerfilScreen({
     super.key,
     required this.isarRepository,
     required this.securityService,
+    this.backup,
+    this.files = const AndroidBackupFiles(),
   });
   @override
   State<SeleccionPerfilScreen> createState() => _SeleccionPerfilScreenState();
@@ -23,7 +30,7 @@ class SeleccionPerfilScreen extends StatefulWidget {
 class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
   List<PerfilNino> _profiles = [];
   bool _loading = true, _opening = false;
-  String? _error;
+  String? _error, _restored;
   @override
   void initState() {
     super.initState();
@@ -122,6 +129,39 @@ class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
     ),
   );
 
+  Future<void> _restore() async {
+    final hasPin = await widget.securityService.isPinConfigured();
+    if (!mounted) return;
+    if (hasPin && !await requestAdminAccess(context, widget.securityService)) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _opening = true;
+      _restored = null;
+    });
+    String? message;
+    try {
+      final result = await pickAndRestoreBackup(
+        context,
+        service: widget.backup ?? BackupService(widget.isarRepository),
+        files: widget.files,
+      );
+      if (result != null) message = describeRestore(result);
+    } on BackupException catch (error) {
+      message = error.message;
+    } catch (_) {
+      message = 'No se pudo restaurar la copia. Puedes reintentar.';
+    }
+    await _load();
+    if (mounted) {
+      setState(() {
+        _opening = false;
+        _restored = message;
+      });
+    }
+  }
+
   Future<void> _add() async {
     final hasPin = await widget.securityService.isPinConfigured();
     if (!mounted) return;
@@ -155,7 +195,9 @@ class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
               padding: const EdgeInsets.all(24),
               children: [
                 Text(
-                  '¿Quién va a comunicarse?',
+                  _profiles.isEmpty && _error == null
+                      ? 'No hay ningún perfil'
+                      : '¿Quién va a comunicarse?',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 24),
@@ -203,6 +245,11 @@ class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
                     );
                   }).toList(),
                 ),
+                if (_restored != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 24),
+                    child: Semantics(liveRegion: true, child: Text(_restored!)),
+                  ),
                 const SizedBox(height: 24),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -212,6 +259,18 @@ class _SeleccionPerfilScreenState extends State<SeleccionPerfilScreen> {
                     label: const Text('Añadir perfil · acceso de adulto'),
                   ),
                 ),
+                // Con perfiles, esto está en Copia y PIN.
+                if (_profiles.isEmpty && _error == null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _opening ? null : _restore,
+                      icon: const Icon(Icons.settings_backup_restore),
+                      label: const Text(
+                        'Restaurar una copia · acceso de adulto',
+                      ),
+                    ),
+                  ),
               ],
             ),
     ),

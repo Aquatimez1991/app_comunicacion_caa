@@ -33,3 +33,10 @@ List<int> preserveBoardOrder(
   }
   return initial.map((p) => p.id).toList();
 }
+
+/// Cambia un símbolo por un espacio reservado sin nombre. Usa un número
+/// negativo: Isar nunca se lo dará a otro símbolo.
+List<int> vacateSlot(List<int> order, int id) {
+  final hole = order.fold(0, (n, slot) => slot < n ? slot : n) - 1;
+  return [for (final slot in order) slot == id ? hole : slot];
+}

@@ -24,11 +24,11 @@ En altura reducida o con texto ampliado la zona central se desplaza; los apoyos 
 
 ## Administración
 
-- Tablero: elegir un tablero del perfil, añadir/editar símbolos y carpetas, comparar resultados ARASAAC, usar fotos propias, grabar la voz de un familiar para cada mensaje, retirar casillas y moverlas con botones. Ver [fotos y voces](12_fotos_y_voces.md).
+- Tablero: elegir un tablero del perfil, añadir/editar símbolos y carpetas, comparar resultados ARASAAC, usar fotos propias, grabar la voz de un familiar para cada mensaje, retirar casillas y moverlas con botones. Ver [fotos y voces](12_fotos_y_voces.md). Retirar una carpeta no borra nada: pasa a **Carpetas retiradas**, un botón que aparece cuando hay alguna, y desde allí se recupera o se borra para siempre.
 - Plantillas: previsualizar el núcleo, las categorías y sus símbolos antes de añadirlos. Inicio esencial: 57 casillas; Vida cotidiana: 166 casillas, 16 categorías. La instalación es repetible sin duplicados por etiqueta normalizada y conserva conflictos para revisión adulta.
 - Mi día: preparar los días de la semana y ajustar el de hoy. Ver [Mi día](13_mi_dia.md).
 - Preferencias: frases o comunicación directa, lectura al añadir, texto, movimiento, columnas, voz instalada, volumen y velocidad. Probar voz requiere una acción explícita. Revertir recupera los valores guardados; guardar no cambia el orden de las casillas.
-- Copia y PIN: guardar o restaurar una copia de todos los perfiles, cambiar el PIN y ver o crear el código de recuperación. Ver [copia y recuperación](11_copia_y_recuperacion.md).
+- Copia y PIN: guardar o restaurar una copia de todos los perfiles, cambiar el PIN, ver o crear el código de recuperación y borrar el perfil abierto. Ver [copia y recuperación](11_copia_y_recuperacion.md).
 
 ## Estados y recuperación
 

@@ -100,3 +100,10 @@ Medido en el emulador con la medida de la tablet, en vertical y con una frase em
 - Actualización sobre la versión anterior con el tablero intacto y sin errores de Flutter en el registro.
 - Pendiente: en teléfonos en vertical, Deshacer no cabe junto a Limpiar y baja las casillas mientras está visible. En la tablet no ocurre.
 - Pendiente: con el texto del sistema al 200 %, las etiquetas largas de la frase se cortan, y en pantallas de 320 puntos también las de las casillas. Ya ocurría antes.
+
+## Borrar perfiles y recuperar carpetas, 26 de diciembre de 2026
+
+- Analizador sin incidencias y 145 pruebas aprobadas, 27 de ellas nuevas. Con base de datos real cubren: recuperar en el mismo sitio, carpetas dentro de otras o que se abren entre sí, carpetas de otro perfil o de dueño desconocido, archivos compartidos, un fallo al borrar, y que un perfil nuevo con el mismo ID no herede nada.
+- Emulador con la medida de la tablet, perfil ficticio: una carpeta retirada con la versión anterior apareció tras actualizar y se recuperó con su símbolo. Otra, retirada con la nueva, volvió a su sitio. Un PIN erróneo no borró nada; con el correcto no quedó ningún archivo privado del perfil. La copia guardada desde el mismo diálogo lo devolvió con sus 57 casillas y sus tres carpetas. Sin errores de Flutter en el registro.
+- Fallo anterior corregido: `eliminarPerfil`, que no se usaba, dejaba guardadas las subcarpetas, las fotos, los días y las preferencias. Se sustituyó por `ProfileContents`.
+- Retirar una palabra suelta sigue borrándola: solo se recuperan las carpetas.

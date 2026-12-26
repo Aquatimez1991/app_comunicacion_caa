@@ -1,4 +1,4 @@
-# Copia de seguridad y recuperación del PIN
+# Copia de seguridad, PIN y borrado de un perfil
 
 Todo está en **Acceso de adulto → Copia y PIN**. Funciona sin conexión.
 
@@ -13,7 +13,7 @@ No se incluyen:
 - el PIN ni el código de recuperación;
 - la muestra del experimento de voz;
 - por dónde va hoy «Mi día»;
-- los tableros que ya no se alcanzan desde ningún perfil, por ejemplo tras retirar su carpeta.
+- las carpetas retiradas: si quieres guardar alguna, recupérala antes de hacer la copia.
 
 El ZIP **no está cifrado** y contiene nombres, vocabulario, fotos y voces. Debe guardarse en un lugar privado y fuera del dispositivo.
 
@@ -40,3 +40,11 @@ Al crear el PIN se muestra un **código de recuperación** (`XXXX-XXXX`). En ins
 - **Cambiar PIN** pide el PIN actual.
 - **Olvidé el PIN**, en el diálogo de acceso, pide el código, permite crear otro PIN y muestra un código nuevo. El usado deja de servir.
 - Sin PIN y sin código, la única salida es borrar los datos de la aplicación desde Android y restaurar una copia, si existe.
+
+## Borrar un perfil
+
+**Borrar el perfil de…**, al final de Copia y PIN, borra el perfil abierto. El diálogo dice cuánto se pierde, avisa si es el único perfil o si tiene carpetas retiradas, ofrece guardar antes una copia y pide otra vez el PIN. No se puede deshacer; solo queda restaurar una copia.
+
+Se borran sus tableros, sus fotos y voces, «Mi día», sus preferencias y la muestra de la prueba de voz. No cambian los demás perfiles, el PIN ni las copias ya guardadas.
+
+Si no queda ningún perfil, la pantalla de selección ofrece **Restaurar una copia**, también con PIN.

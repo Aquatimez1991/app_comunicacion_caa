@@ -45,4 +45,13 @@ Al abrir un tablero antiguo se reproduce una vez el orden por color que mostraba
 
 Las escrituras de preferencias se serializan y guardan una copia anterior. Un archivo corrupto intenta recuperarse de esa copia. Los días de [«Mi día»](13_mi_dia.md) se guardan igual, en `day_plans/<id>.json`. Los tableros se recorren desde la raíz del perfil; se excluyen raíces y descendientes alcanzables desde otros perfiles ante enlaces incoherentes. No existe fallback hacia un tablero global en el comunicador.
 
+## Carpetas retiradas y borrado de perfiles
+
+Un tablero no guarda a qué perfil pertenece. `BoardMap` (`core/database/`) lo deduce: es del perfil desde cuya raíz se llega a él o, si está retirado, del que lo recuerda en `boardOrders`. Con un solo perfil, todo es suyo.
+
+- **Retirar una carpeta** solo le quita a su casilla el enlace `tableroPadre`. La casilla conserva su ID, así que el espacio reservado en el orden sigue siendo el suyo: al recuperarla, vuelve al mismo sitio.
+- Las versiones anteriores borraban la casilla y dejaban el tablero guardado sin enlace. Se detectan y se recuperan al final del tablero principal, con el símbolo de su plantilla o la primera imagen que contienen.
+- **Borrar** (`ProfileContents`) elimina los tableros que nadie más usa, sus casillas y sus fotos y voces. Al borrar un perfil se eliminan además sus preferencias, sus días y la muestra de la prueba de voz. Las preferencias y los días se borran dentro de la transacción, porque Isar puede dar el mismo ID a otro perfil y no debe heredar nada.
+- Un tablero al que también se llega desde otro perfil no se borra.
+
 La instalación de una plantilla no sustituye símbolos existentes con la misma etiqueta normalizada. Las carpetas con conflictos se notifican y se conservan. Los recursos y etiquetas concretos deben revisarse con la persona usuaria.

@@ -17,9 +17,12 @@ import '../../../my_day/presentation/widgets/day_panel.dart';
 import '../../../onboarding/presentation/screens/seleccion_perfil_screen.dart';
 import '../../../backup/application/backup_service.dart';
 import '../../../board_templates/presentation/template_library.dart';
+import '../../application/profile_contents.dart';
 import '../widgets/adult_safety_panel.dart';
+import '../widgets/delete_profile_section.dart';
 import '../widgets/profile_preferences_panel.dart';
 import 'pictogram_editor_screen.dart';
+import 'retired_folders_screen.dart';
 
 class AdministradorScreen extends StatefulWidget {
   final IsarRepository isarRepository;
@@ -28,12 +31,14 @@ class AdministradorScreen extends StatefulWidget {
   /// El adulto venía de «Mi día».
   final bool abrirMiDia;
   final PerfilNino perfilNino;
+  final ProfileContents? contents;
   const AdministradorScreen({
     super.key,
     required this.isarRepository,
     required this.perfilNino,
     this.esPrimerInicio = false,
     this.abrirMiDia = false,
+    this.contents,
   });
   @override
   State<AdministradorScreen> createState() => _AdministradorScreenState();
@@ -47,6 +52,9 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
   bool _loading = true, _busy = false;
   String? _error;
   late final _media = CustomMedia(widget.isarRepository);
+  late final _contents =
+      widget.contents ?? ProfileContents(widget.isarRepository);
+  int _retired = 0;
   @override
   void initState() {
     super.initState();
@@ -78,8 +86,10 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
         widget.perfilNino.id,
         settings.copyWith(boardOrders: orders),
       );
+      final retired = await _countRetired();
       if (!mounted) return;
       setState(() {
+        _retired = retired;
         _boards = boards;
         _pictures = pictures;
         _orders = orders;
@@ -97,6 +107,54 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
         });
       }
     }
+  }
+
+  Future<int> _countRetired() async {
+    try {
+      return (await _contents.retiredFolders(widget.perfilNino)).length;
+    } catch (_) {
+      // No saberlo no impide editar el tablero.
+      return 0;
+    }
+  }
+
+  Future<void> _openRetired() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RetiredFoldersScreen(
+          profile: widget.perfilNino,
+          contents: _contents,
+        ),
+      ),
+    );
+    await _reload();
+  }
+
+  void _profileDeleted() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Se borró el perfil de ${widget.perfilNino.nombre}.'),
+      ),
+    );
+    _changeProfile();
+  }
+
+  void _changeProfile() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context, true);
+      return;
+    }
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SeleccionPerfilScreen(
+          isarRepository: widget.isarRepository,
+          securityService: SecurityService(),
+        ),
+      ),
+      (_) => false,
+    );
   }
 
   Future<void> _edit([Pictograma? picture]) async {
@@ -138,7 +196,69 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
     }
   }
 
+  /// Las casillas de [folder] y de las carpetas que tiene dentro.
+  List<Pictograma> _inside(Pictograma folder) {
+    final result = <Pictograma>[], seen = <int>{};
+    void visit(Pictograma picture) {
+      final board = picture.abreTableroDestino.value;
+      if (board == null || !seen.add(board.id)) return;
+      for (final inner in _pictures[board.id] ?? const <Pictograma>[]) {
+        result.add(inner);
+        visit(inner);
+      }
+    }
+
+    visit(folder);
+    return result;
+  }
+
+  Future<void> _retireFolder(Pictograma picture) async {
+    final agenda = await _agenda();
+    final inside = _inside(picture);
+    final inDay = inside.any((p) => agenda.uses(p.id));
+    if (!mounted) return;
+    final what = switch (inside.length) {
+      0 => 'La carpeta dejará',
+      1 => 'La carpeta y la casilla que tiene dentro dejarán',
+      final n => 'La carpeta y las $n casillas que tiene dentro dejarán',
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('Retirar la carpeta ${picture.texto}'),
+        content: Text(
+          '$what de verse en el tablero. '
+          'No se borra nada: podrás recuperarla en «Carpetas retiradas». '
+          'Su espacio quedará reservado para no desplazar las demás casillas.'
+          '${inDay ? ' En «Mi día», las actividades que usan sus pictogramas seguirán, sin su foto ni su voz hasta que la recuperes.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Conservar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Retirar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await _contents.retire(widget.perfilNino, picture);
+      await _reload();
+    } catch (_) {
+      if (mounted) setState(() => _error = 'No se pudo retirar la carpeta.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _delete(Pictograma picture) async {
+    if (picture.abreTableroDestino.value != null) return _retireFolder(picture);
     final agenda = await _agenda();
     final inDay = agenda.uses(picture.id);
     if (!mounted) return;
@@ -148,7 +268,6 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
         title: Text('Retirar ${picture.texto}'),
         content: Text(
           'Su espacio quedará reservado para no desplazar las demás casillas. '
-          'Si abre una carpeta, sus recursos se conservan. '
           'Si tiene una foto tuya o una voz grabada, se borrarán.'
           '${inDay ? ' También está en «Mi día»: allí seguirá la actividad, sin esa foto ni esa voz.' : ''}',
         ),
@@ -280,6 +399,12 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text('Usar comunicador'),
             ),
+            if (_retired > 0)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _openRetired,
+                icon: const Icon(Icons.restore),
+                label: Text('Carpetas retiradas ($_retired)'),
+              ),
           ],
         ),
         const SizedBox(height: 20),
@@ -407,24 +532,7 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
           actions: [
             IconButton(
               tooltip: 'Cambiar perfil',
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context, true);
-                      } else {
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SeleccionPerfilScreen(
-                              isarRepository: widget.isarRepository,
-                              securityService: SecurityService(),
-                            ),
-                          ),
-                          (_) => false,
-                        );
-                      }
-                    },
+              onPressed: _busy ? null : _changeProfile,
               icon: const Icon(Icons.people_outline),
             ),
           ],
@@ -505,6 +613,14 @@ class _AdministradorScreenState extends State<AdministradorScreen> {
                             onBusyChanged: (busy) {
                               if (mounted) setState(() => _busy = busy);
                             },
+                            footer: (enabled) => DeleteProfileSection(
+                              profile: widget.perfilNino,
+                              contents: _contents,
+                              backup: BackupService(widget.isarRepository),
+                              security: SecurityService(),
+                              enabled: enabled,
+                              onDeleted: _profileDeleted,
+                            ),
                           ),
                         ],
                       ),

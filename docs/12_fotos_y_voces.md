@@ -33,5 +33,5 @@ No es la clonación de voz del [experimento](10_experimento_clonacion_voz.md): s
 Decisiones que conviene mantener:
 
 - Solo suenan los `.m4a`, que es lo que graba la aplicación. Los tableros antiguos pueden conservar locuciones `.mp3` de ARASAAC que nunca se reprodujeron; activarlas cambiaría la voz que el niño conoce.
-- Al sustituir o retirar una foto o una voz se borra su archivo, salvo que lo use otro pictograma. Los símbolos de ARASAAC no se borran: se comparten entre tableros.
+- Al sustituir o retirar una foto o una voz se borra su archivo, salvo que lo use otro pictograma. Al retirar una carpeta se conserva todo lo que tiene dentro, hasta que se borra para siempre. Los símbolos de ARASAAC no se borran: se comparten entre tableros.
 - La grabación temporal vive en la caché y se borra al cerrar el diálogo. Salir de la aplicación descarta la grabación en curso.

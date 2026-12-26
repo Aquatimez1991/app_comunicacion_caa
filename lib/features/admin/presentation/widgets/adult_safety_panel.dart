@@ -11,12 +11,16 @@ class AdultSafetyPanel extends StatefulWidget {
   final BackupFiles files;
   final SecurityService security;
   final ValueChanged<bool>? onBusyChanged;
+
+  /// Sección añadida al final; recibe si se puede usar ahora.
+  final Widget Function(bool enabled)? footer;
   const AdultSafetyPanel({
     super.key,
     required this.backup,
     required this.security,
     this.files = const AndroidBackupFiles(),
     this.onBusyChanged,
+    this.footer,
   });
   @override
   State<AdultSafetyPanel> createState() => _AdultSafetyPanelState();
@@ -130,8 +134,8 @@ class _AdultSafetyPanelState extends State<AdultSafetyPanel> {
         const SizedBox(height: 8),
         const Text(
           'Guárdalo fuera de este dispositivo y en un lugar privado: contiene los nombres, el '
-          'vocabulario, tus fotos y las voces grabadas, sin contraseña. No incluye el PIN ni la '
-          'muestra de la prueba de voz.',
+          'vocabulario, tus fotos y las voces grabadas, sin contraseña. No incluye el PIN, las '
+          'carpetas retiradas ni la muestra de la prueba de voz.',
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -195,6 +199,10 @@ class _AdultSafetyPanelState extends State<AdultSafetyPanel> {
             padding: const EdgeInsets.only(top: 12),
             child: Semantics(liveRegion: true, child: Text(_pinMessage!)),
           ),
+        if (widget.footer case final footer?) ...[
+          const Divider(height: 48),
+          footer(!_busy),
+        ],
       ],
     );
   }

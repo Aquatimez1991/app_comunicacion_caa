@@ -200,29 +200,7 @@ class IsarRepository {
     return nuevoPerfil;
   }
 
-  /// 10. Eliminar Perfil y su tablero/pictogramas
-  Future<void> eliminarPerfil(int idPerfil) async {
-    final perfil = await isar.perfilNinos.get(idPerfil);
-    if (perfil != null) {
-      final idTablero = perfil.tableroPrincipalId;
-
-      await isar.writeTxn(() async {
-        if (idTablero != -1) {
-          final pics = await isar.pictogramas
-              .filter()
-              .tableroPadre((q) => q.idEqualTo(idTablero))
-              .findAll();
-          for (var p in pics) {
-            await isar.pictogramas.delete(p.id);
-          }
-          await isar.tableros.delete(idTablero);
-        }
-        await isar.perfilNinos.delete(idPerfil);
-      });
-    }
-  }
-
-  /// 11. Migrar datos antiguos a Multi-Perfil
+  /// 10. Migrar datos antiguos a Multi-Perfil
   Future<void> migrarDatosAntiguos() async {
     final config = await obtenerConfigApp();
     if (config.nombreNino != null && config.nombreNino!.isNotEmpty) {
@@ -249,7 +227,7 @@ class IsarRepository {
     }
   }
 
-  /// 12. Crear un tablero secundario (carpeta)
+  /// 11. Crear un tablero secundario (carpeta)
   Future<Tablero> crearTableroSecundario(String nombre) async {
     final nuevoTablero = Tablero()
       ..nombre = nombre
